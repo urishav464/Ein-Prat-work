@@ -40,7 +40,10 @@ Claude account; the old artifact now only points to the Pages URL.) The page com
 (`📋 טופס שבת v2 · <date>`, header lines `שנה א'` / `תנורים` / `מילא/ה`, then `— section —` blocks whose lines
 are `key: value` pairs joined by ` · `) that the leader sends by WhatsApp. `tools/import_form.py` parses it with
 no guessing into `data/attendance|preps|menu|schedule|recipes/<date>.csv`, `data/weeks.csv` and new dishes in
-`data/recipes.csv`; «שינויים נוספים בלו"ז» free text is printed for manual handling. An old-format message
+`data/recipes.csv`; «שינויים נוספים בלו"ז» free text is printed for manual handling. Its standing requests (Uri,
+27.11: «every Shabbat unless I say otherwise») are already in `task_library.csv`: both dining-room cleanings include
+the kitchen and the fridge room, פינוי ארוחת ערב is 7, the בית מדרש setup puts out 2 urns and the Motzash cleaning
+folds, washes and returns them; departed students go to `data/left.csv` (then rebuild the page). An old-format message
 (no `v2`) still imports, with a warning. If the message format changes, change the page's `message()` and
 `import_form.parse/build` together and re-run the end-to-end check (below). Staff names in the form (tish /
 shiur) are the educators of `shabbatot.csv` «אנשי צוות» — never matched against the student roster (first
@@ -231,7 +234,10 @@ script writes, grey = computed.
   inherits its empty fields (that is how the Motzash dinner menu or cleaning sizes change — `import_form`
   copies the library row's hour and anchor via `library_slot`, whose «אנשים» is also the cleaning default: בית המדרש
   10, חדר האוכל 12; `form_page.py` passes the same defaults to the page as `D.cleaners`, and a stored draft from
-  before 15.10 drops its `clean-bm` '12' once, `cleanV2`). Defaults: day שישי, hour `+0` from
+  before 15.10 drops its `clean-bm` '12' once, `cleanV2`). A row with an hour also replaces the group's
+  standing task for that day when it is the group's only one and has no hour — an hourless task's flyer shows its
+  anchor's time, so that is how it gets its own (27.11: the Motzash dinner cooked at 20:30, back from Sufa; it
+  changes no earlier week). Defaults: day שישי, hour `+0` from
   «תחילת עבודה» (challot `-60`), anchor `bw.prep_anchor`, text «הכנה — כמות». `עזרה = N` (legacy column
   `עזרה מבית המדרש`) adds a join-the-prep task per `HELP_RULES`, placed right after that group's rows.
   `אחראי` becomes the group's leader (merged with attendance `אחראי על`).

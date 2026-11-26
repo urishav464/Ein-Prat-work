@@ -473,10 +473,14 @@ def task_rows(date=None, times=None, warn=True):
         stage = stage_of.get(name, STAGES[0])
         qty = (p.get("כמות") or "").strip()
         base = by_key.get(_task_key(name, day, hour, anchor), {})
-        if not base and (p.get("שעה") or "").strip() and not (p.get("עוגן") or "").strip():
-            base = next((r for r in library if r["קבוצה"] == name and r["יום"] == day      # (קבוצה, יום, שעה)
-                         and _hour(r["שעה"]) == hour), {})                                    # כמו פעם — והעוגן
-            anchor = base.get("עוגן") or anchor                                               # עובר בירושה
+        if not base and (p.get("שעה") or "").strip():
+            same_day = [r for r in library if r["קבוצה"] == name and r["יום"] == day]
+            if not (p.get("עוגן") or "").strip():
+                base = next((r for r in same_day if _hour(r["שעה"]) == hour), {})            # (קבוצה, יום, שעה)
+                anchor = base.get("עוגן") or anchor                                           # כמו פעם — והעוגן עובר בירושה
+            if not base and len(same_day) == 1 and not same_day[0]["שעה"].strip():
+                base = same_day[0]                       # המשימה היחידה של הקבוצה באותו יום, בלי שעה — השורה
+                taken.add(_task_key(name, day, "", base["עוגן"]))       # נותנת לה שעה (ארוחת ערב מוצ"ש, 27.11)
         text = (p.get("משימה") or "").strip() or ("{} — {}".format(name, qty) if qty else "") \
             or base.get("משימה") or name
         note = (p.get("הערה") or "").strip() or _note(base.get("הערה"), week["shared"])
