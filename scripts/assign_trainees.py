@@ -12,8 +12,8 @@ Writes:
 Rules, asserted below, not assumed:
   1. #01–#02 stay צוות — the staff build them.
   2. The evenings × 2 slots spread as evenly as they go over the trainees
-     (17 × 2 = 34 over 8 since #08 and #11 were cancelled → six get 4, two
-     get 5; it was 19 × 2 = 38 → six 5, two 4).
+     (16 × 2 = 32 over 8 since #08, #11 and #13 were cancelled → all eight
+     get 4; it was 17 × 2 = 34 → six 4, two 5, and before that 19 × 2 = 38).
   3. Two different trainees per Mishmar, and all the season's pairs distinct.
   4. **MIN_BUILD_DAYS between a trainee's own evenings**, measured on the real
      calendar read from schedule.md — not "no two consecutive Mishmarim". The
@@ -31,7 +31,7 @@ Rules, asserted below, not assumed:
 """
 import itertools, re, sys
 from pathlib import Path
-from datetime import date
+from datetime import date, timedelta
 
 # The eight trainees of תשפ״ז. איתי בן יהודה left the programme in September;
 # his four evenings were redistributed and his row is deleted from the database.
@@ -64,13 +64,14 @@ RETIRED_ROWS = {4: ("איתי בן יהודה", "חניך 4"), 8: ("יעל שם 
                 10: ("חניך 10",)}
 
 STAFF = (1, 2)
-# Evenings cancelled after the draw (the instructor, 2.11.2026): no Mishmar on
-# 5.11 or on 26.11. Their rows stay in schedule.md marked «בוטל». The
+# Evenings cancelled after the draw: no Mishmar on 5.11 or on 26.11 (the
+# instructor, 2.11.2026), and none on 10.12 after all (11.12.2026 — #12 on 3.12
+# was held, #13 was not). Their rows stay in schedule.md marked «בוטל». The
 # migration moves what an evening already holds to the evening named here
 # (#08's speaker searches → #10: אלה + כליל had started building it), then
 # deletes the row — and refuses to, rather than lose work, if the evening
 # holds slots, a budget, logistics, feedback or a task someone worked on.
-CANCELLED = {8: ("5.11.2026", 10), 11: ("26.11.2026", None)}
+CANCELLED = {8: ("5.11.2026", 10), 11: ("26.11.2026", None), 13: ("10.12.2026", None)}
 MISHMARIM = [m for m in range(3, 22) if m not in CANCELLED]     # #03–#21 less the cancelled
 MIN_BUILD_DAYS = 21                     # = the app's topic deadline
 _BASE, _EXTRA = divmod(2 * len(MISHMARIM), len(NAMES))
@@ -80,17 +81,24 @@ SCHEDULE_MD = ROOT / "Mishmer-section/2026-27/schedule.md"
 
 # Mishmarim a trainee cannot take, whatever the draw says.
 AWAY = {"אלה מאיר": {3, 4}}             # abroad until the day before 8.10
-# Trainees who must share exactly one evening.
-TOGETHER = ("אלה מאיר", "זואה כהן")
-# Evenings whose pair is no longer the draw's to change (2.11.2026): #03–#07
-# happened, #09 is being built, and #10 goes to אלה + כליל — the instructor's
-# call when #08, which they had started, was cancelled. #10's former pair
-# (רוני + רותם) had not started it.
+# Trainees who must share exactly one evening. אלה + זואה shared #13, and #13
+# was cancelled (11.12.2026) with every later pair kept as told — so the
+# constraint is lifted rather than met by moving anyone.
+TOGETHER: tuple[str, str] | None = None
+# Evenings whose pair is no longer the draw's to change. Since 11.12.2026 that
+# is ALL of them: the evenings up to #12 have happened, and the trainees were
+# told the pairs of #14–#21 (2.11.2026) — cancelling #13 moves nobody. (On
+# 2.11.2026 it was #03–#07, #09 and #10 — אלה + כליל, the instructor's call when
+# #08, which they had started, was cancelled.)
 FIXED = {
     3: ("יותם ספיר", "רותם דרור"),      4: ("זואה כהן", "כליל בלאוקופף"),
     5: ("אלה מאיר", "טליה קור"),        6: ("איתי בן מנחם", "רותם דרור"),
     7: ("יותם ספיר", "רוני פרנקל"),     9: ("איתי בן מנחם", "זואה כהן"),
-    10: ("אלה מאיר", "כליל בלאוקופף"),
+    10: ("אלה מאיר", "כליל בלאוקופף"),  12: ("טליה קור", "יותם ספיר"),
+    14: ("כליל בלאוקופף", "רוני פרנקל"), 15: ("איתי בן מנחם", "טליה קור"),
+    16: ("אלה מאיר", "רוני פרנקל"),     17: ("זואה כהן", "רותם דרור"),
+    18: ("איתי בן מנחם", "כליל בלאוקופף"), 19: ("טליה קור", "רוני פרנקל"),
+    20: ("אלה מאיר", "רותם דרור"),      21: ("זואה כהן", "יותם ספיר"),
 }
 
 # The pairs the trainees have been told (round G, 2.11.2026: #08 and #11
@@ -107,7 +115,7 @@ PREFERRED = {
     7:  ("יותם ספיר", "רוני פרנקל"),
     9:  ("איתי בן מנחם", "זואה כהן"),    10: ("אלה מאיר", "כליל בלאוקופף"),
     12: ("טליה קור", "יותם ספיר"),
-    13: ("אלה מאיר", "זואה כהן"),        14: ("כליל בלאוקופף", "רוני פרנקל"),
+    14: ("כליל בלאוקופף", "רוני פרנקל"),
     15: ("איתי בן מנחם", "טליה קור"),    16: ("אלה מאיר", "רוני פרנקל"),
     17: ("זואה כהן", "רותם דרור"),       18: ("איתי בן מנחם", "כליל בלאוקופף"),
     19: ("טליה קור", "רוני פרנקל"),      20: ("אלה מאיר", "רותם דרור"),
@@ -170,7 +178,7 @@ def search(dates: dict[int, date]):
         if score + 2 * (len(rest) - i) <= best["score"] or not feasible(i):
             return
         if i == len(rest):
-            if sorted(load.values()) == LOADS and any(set(p) == set(TOGETHER) for p in pairs.values()):
+            if sorted(load.values()) == LOADS and (TOGETHER is None or any(set(p) == set(TOGETHER) for p in pairs.values())):
                 best["score"], best["pairs"] = score, dict(pairs)
             return
         mid = rest[i]
@@ -231,7 +239,7 @@ def main():
     for n, days in when.items():
         gaps = [(y - x).days for x, y in zip(days, days[1:])]
         assert all(g >= MIN_BUILD_DAYS for g in gaps), (n, gaps)
-    assert any(set(p) == set(TOGETHER) for p in pairs.values()), TOGETHER
+    assert TOGETHER is None or any(set(p) == set(TOGETHER) for p in pairs.values()), TOGETHER
     assert set(STUDENT_IDS) | set(NEW_TRAINEES) == set(NAMES), "STUDENT_IDS/NEW_TRAINEES and NAMES disagree"
     assert not set(STUDENT_IDS) & set(NEW_TRAINEES), "a trainee is both frozen and new"
     assert not {w for who in RETIRED_ROWS.values() for w in who} & set(NAMES), \
@@ -261,15 +269,29 @@ def main():
     # searches and the outreach journal's rows), then delete — each DELETE
     # guarded by the date, so it can only ever take out the evening meant.
     gone = ", ".join(str(m) for m in sorted(CANCELLED))
-    sql.append("-- The cancelled evenings (2.11.2026): nothing a delete would lose, or stop here.")
+    # A task moved off «TO DO» is someone's work — except a DONE stamped after
+    # the evening's date: that is the past-evening closer's (dm.close_past_
+    # mishmar_tasks, and its nightly twin in v2.sql), which closes an evening
+    # from the day after it, and #13 was cancelled the day after its date.
+    # A saved speaker scan moves with an evening that has a target; one with
+    # none would cascade away with it (speaker_searches is ON DELETE CASCADE).
+    def worked(mid: int, when_: str) -> str:
+        d, mo, y = (int(x) for x in when_.split("."))
+        after = date(y, mo, d) + timedelta(days=1)
+        return (f" OR EXISTS (SELECT 1 FROM tasks WHERE mishmar_id = {mid} AND status <> 'TO DO'"
+                f" AND NOT (status = 'DONE' AND updated_at >= timestamptz '{after.isoformat()} 00:00 Asia/Jerusalem'))")
+    lost = ", ".join(str(m) for m, (_, into) in sorted(CANCELLED.items()) if not into) or "NULL"
+    sql.append("-- The cancelled evenings: nothing a delete would lose, or stop here.")
     sql.append("DO $$ BEGIN IF EXISTS (SELECT 1 FROM lessons WHERE mishmar_id IN (%s))"
                " OR EXISTS (SELECT 1 FROM budget WHERE mishmar_id IN (%s))"
                " OR EXISTS (SELECT 1 FROM logistics_items WHERE mishmar_id IN (%s))"
                " OR EXISTS (SELECT 1 FROM feedback WHERE mishmar_id IN (%s))"
-               " OR EXISTS (SELECT 1 FROM tasks WHERE mishmar_id IN (%s) AND status <> 'TO DO')"
-               " THEN RAISE EXCEPTION 'a cancelled evening (%s) holds slots, budget, logistics, feedback"
-               " or a task in progress — move it by hand first'; END IF; END $$;"
-               % (gone, gone, gone, gone, gone, gone))
+               " OR EXISTS (SELECT 1 FROM speaker_searches WHERE mishmar_id IN (%s))"
+               "%s"
+               " THEN RAISE EXCEPTION 'a cancelled evening (%s) holds slots, budget, logistics, feedback,"
+               " a saved speaker search or a task in progress — move it by hand first'; END IF; END $$;"
+               % (gone, gone, gone, gone, lost,
+                  "".join(worked(m, w) for m, (w, _) in sorted(CANCELLED.items())), gone))
     for mid, (when_, into) in sorted(CANCELLED.items()):
         if into:
             sql.append(f"UPDATE mishmarim SET topic = (SELECT topic FROM mishmarim WHERE id = {mid}) "
@@ -299,7 +321,10 @@ def main():
     txt = sched.read_text(encoding="utf-8")
     def fix_row(m):
         mid = int(m.group(1))
-        return m.group(0) if mid in STAFF else m.group(0).replace(m.group(2), owners(mid), 1)
+        # staff evenings keep their owners; a cancelled one is marked by hand («בוטל», ❌)
+        if mid in STAFF or mid in CANCELLED:
+            return m.group(0)
+        return m.group(0).replace(m.group(2), owners(mid), 1)
     txt = re.sub(r"^\| (\d\d) \|[^\n]*?\| ((?:חניך \d+ \+ חניך \d+)|(?:[^|]+ \+ [^|]+?)) \|", fix_row, txt, flags=re.M)
     txt = re.sub(r"^האחראים הם [^\n]*\n",
                  f"האחראים הם {HEB_NUM[len(NAMES)]} החניכים של השנה — השיבוץ נוצר על ידי "
@@ -366,23 +391,24 @@ def main():
     students.write_text(
         "# חניכים — תשפ״ז / 2026-27\n\n"
         f"> {HEB_NUM[len(NAMES)]} חניכים. השיבוץ מכסה **משמרים #03–21 בלבד** — #01 (משמר בוגרים) ו-#02 נבנים על ידי הצוות,\n"
-        f"> ו-{cancelled} בוטלו (2.11.2026).\n"
+        f"> ו-{cancelled} בוטלו (2.11.2026 ו-11.12.2026).\n"
         "> נוצר על ידי `scripts/assign_trainees.py` (חיפוש מלא בסדר קבוע, ולכן ניתן לשחזור), ומוחל במסד דרך\n"
         "> `migrations/2026-09-assign-trainees.sql`. המסד הוא האמת; הקבצים כאן מתעדים אותו.\n\n"
         f"## השיבוץ\n\nסך הכל {total} שיבוצים ({len(MISHMARIM)} משמרים × 2) על {len(NAMES)} חניכים: "
-        f"{HEB_NUM[more]} עם {_BASE + 1} משמרים ו{HEB_NUM[len(NAMES) - more]} עם {_BASE}.\n\n"
+        + (f"{HEB_NUM[more]} עם {_BASE + 1} משמרים ו{HEB_NUM[len(NAMES) - more]} עם {_BASE}.\n\n" if more
+           else f"כל אחד ואחת עם {_BASE} משמרים.\n\n") +
         "| חניך/ה | משמרים | סה״כ | מרווח מינימלי |\n|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
         "## כללי השיבוץ\n\n1. **שני אחראים לכל משמר** — לא ל-#01–02.\n"
         f"2. **עומס מאוזן** — {total} שיבוצים על {len(NAMES)} = {total / len(NAMES):.2f} בממוצע; "
-        f"{more}×{_BASE + 1} + {len(NAMES) - more}×{_BASE}.\n"
+        + (f"{more}×{_BASE + 1} + {len(NAMES) - more}×{_BASE}.\n" if more else f"{len(NAMES)}×{_BASE}.\n") +
         f"3. **בלי זוגות חוזרים** — {len(MISHMARIM)} הזוגות שונים זה מזה "
         f"(מתוך {len(NAMES) * (len(NAMES) - 1) // 2} האפשריים).\n"
         f"4. **חלון בנייה מלא** — לפחות {MIN_BUILD_DAYS} ימים בין שני משמרים של אותו אדם, בלוח השנה\n"
         "   האמיתי ולא בספירת משבצות. זה בדיוק התאריך המומלץ לסגירת נושא שהאפליקציה מחשבת\n"
         "   (‎21 יום לפני הערב), ולכן אף זוג לא בונה משמר מתוך השבוע האחרון של המשמר הקודם שלו.\n"
         "5. **אילוצים אישיים** — נרשמים ב-`AWAY` וב-`TOGETHER` בראש הסקריפט, ונבדקים בהרצה.\n"
-        f"6. **מה שכבר נקבע לא זז** — משמרים שהתקיימו, המשמר שנבנה עכשיו, ו-#10 של אלה וכליל (`FIXED`);\n"
-        f"   {cancelled} בוטלו (`CANCELLED`), והשיבוץ אחריהם נבנה מחדש סביבם.\n",
+        f"6. **מה שכבר נקבע לא זז** — מאז 11.12.2026 כל הזוגות קבועים (`FIXED`): המשמרים שהתקיימו,\n"
+        f"   והזוגות של המשמרים הבאים כפי שנמסרו לחניכים. {cancelled} בוטלו (`CANCELLED`).\n",
         encoding="utf-8")
     print("student ids:", {n: STUDENT_IDS.get(n, "MAX+1") for n in NAMES})
     print(f"kept {kept(pairs)}/{total} slots from the previous pairing")

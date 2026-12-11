@@ -232,7 +232,8 @@ BEGIN
     IF days IS NULL THEN
         RETURN NULL;
     END IF;
-    parts := regexp_match(coalesce(p_gregorian, ''), '^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\s*$');
+    -- stripped first: Python's \s at the ends is str.isspace(), whatever the locale
+    parts := regexp_match(v2_private.pystrip(p_gregorian), '^(\d{1,2})\.(\d{1,2})\.(\d{4})$');
     IF parts IS NULL THEN
         RETURN NULL;
     END IF;
@@ -259,14 +260,17 @@ $$;
 -- same commit.
 -- ===========================================================================
 
--- str.strip(): whitespace off both ends — btrim alone takes only spaces
+-- str.strip(): whitespace off both ends — btrim alone takes only spaces.
+-- The set is Python's str.isspace(), spelled out: what a regex \s matches
+-- depends on the database's locale (a C.UTF-8 database leaves the no-break
+-- space U+00A0 and U+202F on, which Python strips).
 CREATE OR REPLACE FUNCTION v2_private.pystrip(p text)
 RETURNS text
 LANGUAGE sql
 IMMUTABLE
 SET search_path = public, pg_temp
 AS $$
-    SELECT regexp_replace(coalesce(p, ''), '^\s+|\s+$', '', 'g')
+    SELECT btrim(coalesce(p, ''), E' \t\n\r\f\u000b\u001c\u001d\u001e\u001f\u0085                 　')
 $$;
 
 -- TWIN of dm.normalize_name: gershayim and geresh folded to ASCII, the way the
@@ -576,7 +580,7 @@ IMMUTABLE
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    parts text[] := regexp_match(coalesce(p_gregorian, ''), '^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\s*$');
+    parts text[] := regexp_match(v2_private.pystrip(p_gregorian), '^(\d{1,2})\.(\d{1,2})\.(\d{4})$');
 BEGIN
     IF parts IS NULL THEN
         RETURN NULL;

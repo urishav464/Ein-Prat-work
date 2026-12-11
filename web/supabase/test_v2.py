@@ -934,15 +934,24 @@ def main(argv: list[str]) -> int:
     wrong_fb = [t for t, got in cur.fetchall() if got != dm.is_feedback_task({"task_description": t})]
     checks["twin: is_feedback_task agrees on every task text"] = not wrong_fb
     wrong_dates = []
-    for d in ("15.10.2026", " 5.11.2026 ", "31.2.2027", "", "2026-10-15", "1.1.27", None):
+    for d in ("15.10.2026", " 5.11.2026 ", "31.2.2027", "", "2026-10-15", "1.1.27", None,
+              "10.12.2026\xa0", "\u202f3.12.2026\n", "3.12.2026\x1c"):
         cur.execute("SELECT v2_private.evening_date(%s)::text", (d,))
         got = cur.fetchone()[0]
         want = dm.parse_gregorian(d)
         if got != (want.isoformat() if want else None):
             wrong_dates.append(d)
     checks["twin: evening_date agrees with dm.parse_gregorian (incl. bad dates)"] = not wrong_dates
+    # pystrip = str.strip() on every character Python calls whitespace, and on none
+    # it does not (ZWSP, BOM): the twin must not lean on the database's locale
+    spaces = [chr(c) for c in range(0x3001) if chr(c).isspace()]
+    samples = [w + "x y" + w for w in spaces] + ["\u200bx\u200b", "\ufeffx", "", None, "  \xa0א ב\u3000"]
+    cur.execute("SELECT t, v2_private.pystrip(t) FROM unnest(%s::text[]) WITH ORDINALITY AS u(t, i) ORDER BY i",
+                (samples,))
+    wrong_strip = [t for t, got in cur.fetchall() if got != (t or "").strip()]
+    checks[f"twin: pystrip agrees with str.strip() on all {len(spaces)} whitespace characters"] = not wrong_strip
     wrong_due = []
-    for d in ("15.10.2026", "1.1.2027", " 5.11.2026 ", "31.2.2027", "", "2026-10-15"):
+    for d in ("15.10.2026", "1.1.2027", " 5.11.2026 ", "31.2.2027", "", "2026-10-15", "10.12.2026\xa0"):
         for c in [*dm.DEADLINE_OFFSETS_DAYS, None, "אחר"]:
             cur.execute("SELECT v2_private.due_date(%s, %s)::text", (d, c))
             if cur.fetchone()[0] != dm.compute_due_date(d, c):
