@@ -49,9 +49,21 @@
 --   v2_delete_budget                 and «משוב וסיכום» panels write. Each
 --                                    answers with the evening, as above.
 --
--- The instructor reads everything and writes nothing here: every write door
--- answers them «instructor». Phones and task details reach only the pair of
--- that evening and the instructor; an e-mail or a speakers.contact, nobody.
+-- The instructor reads everything, and since 11.12.2026 (their call) writes
+-- everything a pair can, on every evening — #01/#02 included; their writes are
+-- in their own name (the journal, the feedback). Phones and task details reach
+-- only the pair of that evening and the instructor; a speakers.contact, nobody.
+-- E-mail addresses reach only the instructor, and only through the two account
+-- doors (v2_accounts / v2_link_account) — the one deliberate exception.
+--
+--   v2_ping()                        anyone, the anon key included: {"ok", "v2"}
+--                                    — the version of this file, read no table.
+--                                    The daily keep-alive and the site's version
+--                                    check call it.
+--   v2_accounts() /                  the instructor only: every row's linked
+--   v2_link_account(id, email)       Google address and last sign-in, the
+--                                    sign-ins that match no row; link or unlink
+--                                    an address (never the instructor's own row).
 --
 -- A write made here does not pass through the Streamlit app's read cache, so
 -- that app shows it within CACHE_TTL_SECONDS (15 minutes) or at its next
@@ -1056,7 +1068,7 @@ AS $$
                        'id', f.id, 'lesson_id', f.lesson_id, 'lesson_title', f.lesson_title,
                        'speaker_name', f.speaker_name, 'rating', f.rating,
                        'what_worked', f.what_worked, 'what_didnt', f.what_didnt,
-                       'mine', p_viewer = 'trainee' AND f.student_id IS NOT NULL
+                       'mine', f.student_id IS NOT NULL
                                AND f.student_id = (SELECT c.student_id FROM v2_private.caller() c))
                      ORDER BY f.id), '[]'::jsonb)
               FROM feedback f WHERE f.mishmar_id = p_mishmar_id),
@@ -1072,10 +1084,25 @@ AS $$
     )
 $$;
 
--- A structure door's first question: a trainee of this evening? (The
--- instructor writes nothing: their «instructor» passes straight through.)
--- Then the evening is locked to the end of the transaction, so the pair's two
--- phones cannot reconcile the same evening at once and create a task twice.
+-- A write door's first question: a trainee of this evening, or the
+-- instructor? Then the evening is locked to the end of the transaction, so the
+-- pair's two phones cannot reconcile the same evening at once and create a
+-- task twice.
+-- May this caller write on this evening? A trainee: one of their own evenings.
+-- The instructor (since 11.12.2026, their call): ANY evening that exists — the
+-- staff-built #01/#02 included, which have no pair at all. Everything else: no.
+CREATE OR REPLACE FUNCTION v2_private.may_touch(p_status text, p_student_id integer, p_mishmar_id integer)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+    SELECT CASE p_status
+             WHEN 'ok' THEN p_mishmar_id IS NOT NULL AND v2_private.owns_evening(p_student_id, p_mishmar_id)
+             WHEN 'instructor' THEN EXISTS (SELECT 1 FROM mishmarim m WHERE m.id = p_mishmar_id)
+             ELSE false END
+$$;
+
 CREATE OR REPLACE FUNCTION v2_private.may_write(p_mishmar_id integer, OUT status text, OUT student_id integer)
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
@@ -1084,12 +1111,13 @@ DECLARE
     c record;
 BEGIN
     SELECT * INTO c FROM v2_private.caller();
+    -- the writer of record: the trainee, or the instructor's own row
     student_id := c.student_id;
-    IF c.status <> 'ok' THEN
+    IF c.status NOT IN ('ok', 'instructor') THEN
         status := c.status;
         RETURN;
     END IF;
-    IF p_mishmar_id IS NULL OR NOT v2_private.owns_evening(c.student_id, p_mishmar_id) THEN
+    IF NOT v2_private.may_touch(c.status, c.student_id, p_mishmar_id) THEN
         status := 'forbidden';
         RETURN;
     END IF;
@@ -1098,7 +1126,8 @@ BEGIN
 END
 $$;
 
--- What a structure door answers once it has written and reconciled
+-- What a write door answers once it has written and reconciled: the evening
+-- as v2_workfile shows it to THIS caller (the instructor reads «instructor»)
 CREATE OR REPLACE FUNCTION v2_private.answer(p_mishmar_id integer, p_result jsonb)
 RETURNS jsonb
 LANGUAGE sql
@@ -1106,8 +1135,88 @@ STABLE
 SET search_path = public, pg_temp
 AS $$
     SELECT jsonb_build_object('status', 'ok',
-                              'workfile', v2_private.workfile_of(p_mishmar_id, 'trainee'),
+                              'workfile', v2_private.workfile_of(p_mishmar_id,
+                                  CASE WHEN (SELECT c.status FROM v2_private.caller() c) = 'instructor'
+                                       THEN 'instructor' ELSE 'trainee' END),
                               'result', p_result)
+$$;
+
+-- ---- the night's work and the instructor's way back in
+
+-- TWIN of dm.close_past_mishmar_tasks: an evening that has happened closes its
+-- tasks — all but its feedback task — ONCE. app_meta.past_closed remembers
+-- «id@<the evening's date as stored>» (or a bare «id», which matches whatever
+-- the date), so a task a pair reopens afterwards stays open, and an evening
+-- whose date moved closes again when the new date passes. The evening's own
+-- day is not past (the night runs to 02:00). Every row closed in one run
+-- carries one updated_at stamp — the undo is «… WHERE updated_at = <stamp>».
+-- Streamlit ran this on the first visit of a day; pg_cron runs it nightly
+-- below, so it no longer waits for someone to open an app.
+CREATE OR REPLACE FUNCTION v2_private.close_past_tasks(p_today date)
+RETURNS jsonb
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    raw     text;
+    marks   text[];
+    newly   integer[];
+    stamp   timestamptz := now();
+    n       integer := 0;
+BEGIN
+    SELECT value INTO raw FROM app_meta WHERE key = 'past_closed' FOR UPDATE;
+    SELECT coalesce(array_agg(DISTINCT v2_private.pystrip(x)) FILTER (WHERE v2_private.pystrip(x) <> ''), '{}')
+      INTO marks FROM unnest(string_to_array(coalesce(raw, ''), ',')) AS x;
+    SELECT coalesce(array_agg(m.id ORDER BY m.id), '{}') INTO newly
+      FROM mishmarim m
+     WHERE v2_private.evening_date(m.gregorian_date) < p_today
+       AND NOT (m.id::text = ANY (marks))
+       AND NOT ((m.id::text || '@' || v2_private.pystrip(m.gregorian_date)) = ANY (marks));
+    IF cardinality(newly) = 0 THEN
+        RETURN jsonb_build_object('mishmarim', '[]'::jsonb, 'closed', 0);
+    END IF;
+    UPDATE tasks SET status = 'DONE', updated_at = stamp
+     WHERE mishmar_id = ANY (newly) AND status <> 'DONE'
+       AND NOT v2_private.is_feedback_task(task_description);
+    GET DIAGNOSTICS n = ROW_COUNT;
+    SELECT marks || coalesce(array_agg(m.id::text || '@' || v2_private.pystrip(m.gregorian_date)), '{}')
+      INTO marks FROM mishmarim m WHERE m.id = ANY (newly);
+    -- dm's order: by the evening's number, then the text, code point by code point
+    INSERT INTO app_meta (key, value)
+    SELECT 'past_closed', string_agg(x, ',' ORDER BY split_part(x, '@', 1)::integer, x COLLATE "C")
+      FROM (SELECT DISTINCT x FROM unnest(marks) AS x) d
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+    RETURN jsonb_build_object('mishmarim', to_jsonb(newly), 'closed', n);
+END
+$$;
+
+-- The instructor's address, set from the SQL Editor only (nobody can call
+-- this through the API): the first link, and the way back in for an instructor
+-- who unlinked or mistyped their own. Refuses an address that sits on another
+-- row — a trainee's row would win the sign-in (v2_private.caller).
+--   select v2_private.set_instructor_email('…');
+CREATE OR REPLACE FUNCTION v2_private.set_instructor_email(p_email text)
+RETURNS text
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    em  text := lower(btrim(coalesce(p_email, '')));
+    rid integer;
+BEGIN
+    IF em !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
+        RAISE EXCEPTION 'not an e-mail address';
+    END IF;
+    SELECT min(id) INTO rid FROM students WHERE role = 'instructor';
+    IF rid IS NULL THEN
+        RAISE EXCEPTION 'no students row has role ''instructor''';
+    END IF;
+    IF EXISTS (SELECT 1 FROM students WHERE email = em AND id <> rid) THEN
+        RAISE EXCEPTION 'that address is on another students row — unlink it there first';
+    END IF;
+    UPDATE students SET email = em WHERE id = rid;
+    RETURN 'linked to the instructor row ' || rid;
+END
 $$;
 
 -- Nothing in v2_private is anyone's but the owner's. Postgres hands EXECUTE on
@@ -1123,10 +1232,41 @@ BEGIN
 END
 $$;
 
+-- The nightly close: 01:00 UTC = 03:00 in Israel, after the night ends at
+-- 02:00, with Israel's date. Scheduled only where pg_cron is installed (the
+-- instructor turns it on once: Database → Extensions → pg_cron), so this file
+-- runs unchanged on a database without it — the local test fixture stands a
+-- stub `cron.schedule` in for it. cron.schedule with a job name replaces that
+-- job, so running this file again never schedules it twice.
+DO $$
+BEGIN
+    IF to_regprocedure('cron.schedule(text,text,text)') IS NOT NULL THEN
+        PERFORM cron.schedule('mishmar-close-past-evenings', '0 1 * * *',
+            $job$SELECT v2_private.close_past_tasks((now() AT TIME ZONE 'Asia/Jerusalem')::date)$job$);
+    END IF;
+END
+$$;
+
 
 -- ===========================================================================
 -- The doors
 -- ===========================================================================
+
+-- The one door anyone may knock on, the anon key included: it reads no table,
+-- runs as the caller, and says only that the database is up and which version
+-- of this file it holds. The daily keep-alive (.github/workflows/keep-alive.yml)
+-- calls it so the free project never pauses, and the site compares «v2» with
+-- the number it was built for (web/src/version.ts). Bump the number with every
+-- change to this file that the site depends on.
+CREATE OR REPLACE FUNCTION public.v2_ping()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+    SELECT jsonb_build_object('ok', true, 'v2', 1)
+$$;
 
 CREATE OR REPLACE FUNCTION public.v2_my_home()
 RETURNS jsonb
@@ -1142,19 +1282,31 @@ BEGIN
     IF c.status = 'not_linked' THEN
         RETURN jsonb_build_object('status', c.status, 'email', c.email);
     ELSIF c.status = 'instructor' THEN
-        -- no evenings of their own: the trainees to look at instead
-        -- (v2_home_as) — names and ids, nothing else
+        -- no evenings of their own: the trainees to look at (v2_home_as) —
+        -- names and ids — and every evening of the season, each a door to its
+        -- workfile, where the instructor may write (v2_private.may_touch)
         RETURN jsonb_build_object(
             'status', 'instructor',
+            'v2', (public.v2_ping() ->> 'v2')::integer,
+            'as_of', to_char(current_date, 'YYYY-MM-DD'),
             'me', (SELECT jsonb_build_object('id', s.id, 'name', s.name)
                      FROM students s WHERE s.id = c.student_id),
             'trainees', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name)
                                                    ORDER BY s.name), '[]'::jsonb)
-                           FROM students s WHERE s.role = 'student'));
+                           FROM students s WHERE s.role = 'student'),
+            'mishmarim', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                                      'id', m.id, 'gregorian_date', m.gregorian_date,
+                                      'hebrew_date', m.hebrew_date, 'mishmar_type', m.mishmar_type,
+                                      'topic', m.topic, 'is_staff_built', m.is_staff_built,
+                                      'owners', (SELECT coalesce(jsonb_agg(s.name ORDER BY s.name), '[]'::jsonb)
+                                                   FROM assignments a JOIN students s ON s.id = a.student_id
+                                                  WHERE a.mishmar_id = m.id))
+                                    ORDER BY m.id), '[]'::jsonb)
+                            FROM mishmarim m));
     ELSIF c.status <> 'ok' THEN
         RETURN jsonb_build_object('status', c.status);
     END IF;
-    RETURN v2_private.home_of(c.student_id);
+    RETURN v2_private.home_of(c.student_id) || jsonb_build_object('v2', (public.v2_ping() ->> 'v2')::integer);
 END
 $$;
 
@@ -1171,8 +1323,8 @@ DECLARE
     t tasks%ROWTYPE;
 BEGIN
     SELECT * INTO c FROM v2_private.caller();
-    -- a trainee only: the instructor's status is «instructor», refused here too
-    IF c.status <> 'ok' THEN
+    -- a trainee, or the instructor (any evening — v2_private.may_touch)
+    IF c.status NOT IN ('ok', 'instructor') THEN
         RETURN jsonb_build_object('status', c.status);
     END IF;
     -- the table's own CHECK, and dm.TASK_STATUSES
@@ -1184,7 +1336,7 @@ BEGIN
     -- app. A task that does not exist answers the same, so the answer says
     -- nothing about other evenings.
     SELECT * INTO t FROM tasks WHERE id = p_task_id;
-    IF NOT FOUND OR NOT v2_private.owns_evening(c.student_id, t.mishmar_id) THEN
+    IF NOT FOUND OR NOT v2_private.may_touch(c.status, c.student_id, t.mishmar_id) THEN
         RETURN jsonb_build_object('status', 'forbidden');
     END IF;
     -- exactly what dm.update_task_status writes
@@ -1217,7 +1369,8 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM students WHERE id = p_student_id AND role = 'student') THEN
         RETURN jsonb_build_object('status', 'not_found');
     END IF;
-    RETURN v2_private.home_of(p_student_id);
+    -- exactly the trainee's own v2_my_home() answer, the version included
+    RETURN v2_private.home_of(p_student_id) || jsonb_build_object('v2', (public.v2_ping() ->> 'v2')::integer);
 END
 $$;
 
@@ -1272,10 +1425,10 @@ DECLARE
     new_id bigint;
 BEGIN
     SELECT * INTO c FROM v2_private.caller();
-    IF c.status <> 'ok' THEN
+    IF c.status NOT IN ('ok', 'instructor') THEN
         RETURN jsonb_build_object('status', c.status);
     END IF;
-    IF NOT v2_private.owns_evening(c.student_id, p_mishmar_id) THEN
+    IF NOT v2_private.may_touch(c.status, c.student_id, p_mishmar_id) THEN
         RETURN jsonb_build_object('status', 'forbidden');
     END IF;
     IF txt = '' OR length(txt) > 300 THEN
@@ -1316,11 +1469,11 @@ DECLARE
     txt text := btrim(coalesce(p_text, ''));
 BEGIN
     SELECT * INTO c FROM v2_private.caller();
-    IF c.status <> 'ok' THEN
+    IF c.status NOT IN ('ok', 'instructor') THEN
         RETURN jsonb_build_object('status', c.status);
     END IF;
     SELECT * INTO t FROM tasks WHERE id = p_task_id;
-    IF NOT FOUND OR NOT v2_private.owns_evening(c.student_id, t.mishmar_id) THEN
+    IF NOT FOUND OR NOT v2_private.may_touch(c.status, c.student_id, t.mishmar_id) THEN
         RETURN jsonb_build_object('status', 'forbidden');
     END IF;
     IF length(txt) > 300 OR length(coalesce(p_details, '')) > 2000 THEN
@@ -1356,11 +1509,11 @@ DECLARE
     evening integer;
 BEGIN
     SELECT * INTO c FROM v2_private.caller();
-    IF c.status <> 'ok' THEN
+    IF c.status NOT IN ('ok', 'instructor') THEN
         RETURN jsonb_build_object('status', c.status);
     END IF;
     SELECT mishmar_id INTO evening FROM tasks WHERE id = p_task_id;
-    IF evening IS NULL OR NOT v2_private.owns_evening(c.student_id, evening) THEN
+    IF evening IS NULL OR NOT v2_private.may_touch(c.status, c.student_id, evening) THEN
         RETURN jsonb_build_object('status', 'forbidden');
     END IF;
     DELETE FROM tasks WHERE id = p_task_id;
@@ -2114,6 +2267,108 @@ END
 $$;
 
 
+-- ---- linking Google addresses (stage 1 of leaving Streamlit). The instructor
+-- only. The ONE place a door returns e-mail addresses: the instructor links
+-- them, and sees the sign-ins that matched no row so a typo is one click.
+
+-- every row with its linked address and last Google sign-in, and the Google
+-- sign-ins that are on no row
+CREATE OR REPLACE FUNCTION v2_private.accounts_of(p_me integer)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    people  jsonb;
+    pending jsonb := '[]'::jsonb;
+    seen    jsonb := '{}'::jsonb;
+BEGIN
+    -- auth.users is Supabase's; read it where it is readable, and say nothing
+    -- about sign-ins where it is not (a local database has no auth schema)
+    BEGIN
+        EXECUTE $q$
+            SELECT coalesce(jsonb_object_agg(e, t), '{}'::jsonb) FROM (
+                SELECT lower(btrim(u.email)) AS e, max(u.last_sign_in_at) AS t
+                  FROM auth.users u
+                 WHERE u.email IS NOT NULL AND coalesce(u.raw_app_meta_data ->> 'provider', '') = 'google'
+                 GROUP BY 1) x$q$ INTO seen;
+    EXCEPTION WHEN undefined_table OR invalid_schema_name OR insufficient_privilege THEN
+        seen := '{}'::jsonb;
+    END;
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'id', s.id, 'name', s.name, 'role', s.role, 'email', s.email,
+               'last_sign_in', seen ->> s.email, 'me', s.id = p_me)
+             ORDER BY (s.role = 'instructor') DESC, s.name), '[]'::jsonb)
+      INTO people FROM students s;
+    SELECT coalesce(jsonb_agg(jsonb_build_object('email', k, 'last_sign_in', v)
+                              ORDER BY v DESC NULLS LAST), '[]'::jsonb)
+      INTO pending FROM jsonb_each_text(seen) AS j(k, v)
+     WHERE NOT EXISTS (SELECT 1 FROM students s WHERE s.email = k);
+    RETURN jsonb_build_object('status', 'ok', 'people', people, 'pending', pending);
+END
+$$;
+REVOKE ALL ON FUNCTION v2_private.accounts_of(integer) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.v2_accounts()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    c record;
+BEGIN
+    SELECT * INTO c FROM v2_private.caller();
+    IF c.status IN ('signed_out', 'wrong_provider') THEN
+        RETURN jsonb_build_object('status', c.status);
+    ELSIF c.status <> 'instructor' THEN
+        RETURN jsonb_build_object('status', 'forbidden');
+    END IF;
+    RETURN v2_private.accounts_of(c.student_id);
+END
+$$;
+
+-- Link (or, with an empty address, unlink) a row's Google address: lower-case
+-- and trimmed, as schema 10 demands and dm.set_student_email writes (its
+-- twin). Never the instructor's own row — a typo there would lock them out;
+-- v2_private.set_instructor_email in the SQL Editor is that way back.
+CREATE OR REPLACE FUNCTION public.v2_link_account(p_student_id integer, p_email text)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    c  record;
+    em text := nullif(lower(btrim(coalesce(p_email, ''))), '');
+BEGIN
+    SELECT * INTO c FROM v2_private.caller();
+    IF c.status IN ('signed_out', 'wrong_provider') THEN
+        RETURN jsonb_build_object('status', c.status);
+    ELSIF c.status <> 'instructor' THEN
+        RETURN jsonb_build_object('status', 'forbidden');
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM students WHERE id = p_student_id) THEN
+        RETURN jsonb_build_object('status', 'not_found');
+    END IF;
+    IF p_student_id = c.student_id THEN
+        RETURN jsonb_build_object('status', 'self');
+    END IF;
+    IF em IS NOT NULL AND (length(em) > 254 OR em !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$') THEN
+        RETURN jsonb_build_object('status', 'invalid_email');
+    END IF;
+    IF em IS NOT NULL AND EXISTS (SELECT 1 FROM students WHERE email = em AND id <> p_student_id) THEN
+        RETURN jsonb_build_object('status', 'taken');
+    END IF;
+    UPDATE students SET email = em WHERE id = p_student_id;
+    RETURN v2_private.accounts_of(c.student_id);
+END
+$$;
+
+
 -- Postgres grants EXECUTE on a new function to PUBLIC, and Supabase's default
 -- privileges hand it to anon and authenticated as well: take it back from all
 -- of them, then give each door to the signed-in role only. THE list of doors —
@@ -2145,10 +2400,15 @@ BEGIN
         'public.v2_set_invitation(integer, text)',
         'public.v2_add_feedback(integer, jsonb)',
         'public.v2_add_budget(integer, jsonb)',
-        'public.v2_delete_budget(bigint)'
+        'public.v2_delete_budget(bigint)',
+        'public.v2_accounts()',
+        'public.v2_link_account(integer, text)'
     ] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', door);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated, service_role', door);
     END LOOP;
+    -- the one door for the anon key too: no table, no person, the caller's own rights
+    REVOKE ALL ON FUNCTION public.v2_ping() FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.v2_ping() TO anon, authenticated, service_role;
 END
 $$;

@@ -6,9 +6,10 @@
 // of חבורות, or the evening's invitation (one image). Who may upload is
 // decided where every other rule of v2 is — in the database: the function asks
 // v2_workfile for the evening WITH THE CALLER'S OWN TOKEN, and goes on only if
-// it answers as the pair of that evening (viewer «trainee») and the slot or
-// the person is in that answer (the invitation: the evening itself, whose id
-// is sent as the id). The file is then stored with the service key, under the
+// it answers as the pair of that evening (viewer «trainee») or the instructor
+// (viewer «instructor», who since 11.12.2026 writes on any evening), and the
+// slot or the person is in that answer (the invitation: the evening itself,
+// whose id is sent as the id). The file is then stored with the service key, under the
 // key the Streamlit app gives it. The link is saved by the site afterwards,
 // through the doors (v2_save_slot / v2_edit_person / v2_set_invitation) —
 // this function writes no row.
@@ -83,7 +84,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
   const wf = (data ?? { status: "invalid" }) as Workfile;
   if (wf.status !== "ok") return answer({ status: wf.status });
-  if (wf.viewer !== "trainee") return answer({ status: "instructor" });
+  // the pair of the evening, or — since 11.12.2026, their call — the
+  // instructor, who writes on any evening (v2_private.may_touch)
+  if (wf.viewer !== "trainee" && wf.viewer !== "instructor") return answer({ status: "forbidden" });
   const slots = (wf.lessons ?? []).filter((l) => !l.is_break);
   const found = target === "invitation"
     ? Number(id) === Number(mid) && wf.mishmar?.id === Number(mid)

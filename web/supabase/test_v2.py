@@ -120,7 +120,8 @@ SELECT 'schema', 'v2_private', r.role
  WHERE has_schema_privilege(r.role, 'v2_private', 'USAGE')
  ORDER BY 1, 2, 3
 """
-EXPECTED_LEAKS = [["function", "public.v2_add_budget", "authenticated"],
+EXPECTED_LEAKS = [["function", "public.v2_accounts", "authenticated"],
+                  ["function", "public.v2_add_budget", "authenticated"],
                   ["function", "public.v2_add_feedback", "authenticated"],
                   ["function", "public.v2_add_logistics", "authenticated"],
                   ["function", "public.v2_add_person", "authenticated"],
@@ -133,7 +134,11 @@ EXPECTED_LEAKS = [["function", "public.v2_add_budget", "authenticated"],
                   ["function", "public.v2_edit_person", "authenticated"],
                   ["function", "public.v2_edit_task", "authenticated"],
                   ["function", "public.v2_home_as", "authenticated"],
+                  ["function", "public.v2_link_account", "authenticated"],
                   ["function", "public.v2_my_home", "authenticated"],
+                  # the one door for the anon key: no table, no person (the keep-alive, the version)
+                  ["function", "public.v2_ping", "anon"],
+                  ["function", "public.v2_ping", "authenticated"],
                   ["function", "public.v2_remove_person", "authenticated"],
                   ["function", "public.v2_reopen_slot", "authenticated"],
                   ["function", "public.v2_save_slot", "authenticated"],
@@ -180,10 +185,25 @@ def main(argv: list[str]) -> int:
     conn.autocommit = True
     cur = conn.cursor()
     cur.execute(SUPABASE_DEFAULTS)
+    # a stand-in for pg_cron's cron.schedule (named jobs replace each other, as
+    # in pg_cron ≥ 1.4), so v2.sql's scheduling block runs here as it does live
+    cur.execute("""CREATE SCHEMA IF NOT EXISTS cron;
+                   CREATE TABLE IF NOT EXISTS cron.job (jobname text PRIMARY KEY, schedule text, command text);
+                   CREATE OR REPLACE FUNCTION cron.schedule(job_name text, schedule text, command text)
+                   RETURNS bigint LANGUAGE sql AS $$
+                       INSERT INTO cron.job VALUES (job_name, schedule, command)
+                       ON CONFLICT (jobname) DO UPDATE SET schedule = EXCLUDED.schedule, command = EXCLUDED.command
+                       RETURNING 1::bigint $$""")
     cur.execute((ROOT / "supabase_schema.sql").read_text(encoding="utf-8"))
     sql = SQL.read_text(encoding="utf-8")
     cur.execute(sql)
     cur.execute(sql)                                  # idempotent
+    cur.execute("SELECT jobname, schedule, command FROM cron.job")
+    jobs = cur.fetchall()
+    # Supabase's auth.users, as far as the account doors read it
+    cur.execute("""CREATE SCHEMA IF NOT EXISTS auth;
+                   CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                       email text, last_sign_in_at timestamptz, raw_app_meta_data jsonb)""")
 
     # the trainee: the first student with evenings (or on evening N with --on N —
     # the fixture's #05 has a timeline, so its demo carries slot tasks); the
@@ -278,11 +298,15 @@ def main(argv: list[str]) -> int:
         (view(boss, inst_id) or {}).get("status") == "not_found" \
         and (view(boss, 2_000_000) or {}).get("status") == "not_found"
 
-    # one address on both rows: the trainee's row wins, as it did before this door
-    cur.execute("UPDATE students SET email = %s WHERE id = %s", (EMAIL, inst_id))
-    checks["an address on a trainee and the instructor → the trainee"] = \
-        (call("authenticated", trainee) or {}).get("status") == "ok"
-    cur.execute("UPDATE students SET email = %s WHERE id = %s", (INSTRUCTOR, inst_id))
+    # one address on both rows: since schema 10 the database refuses it outright
+    # (caller() still reads a trainee's row first — a defence that can no longer fire)
+    cur.execute("RESET ROLE")
+    try:
+        cur.execute("UPDATE students SET email = %s WHERE id = %s", (EMAIL, inst_id))
+        checks["an address on a trainee and the instructor → refused by the database (schema 10)"] = False
+    except psycopg2.errors.UniqueViolation:
+        checks["an address on a trainee and the instructor → refused by the database (schema 10)"] = \
+            (call("authenticated", trainee) or {}).get("status") == "ok"
 
     # ---- writing: v2_set_task_status()
     def row(task_id: int):
@@ -336,9 +360,21 @@ def main(argv: list[str]) -> int:
     was = row(pair_task)
     checks["write: a status outside the three → invalid_status, unchanged"] = \
         (write(me, pair_task, "FINISHED") or {}).get("status") == "invalid_status" and row(pair_task) == was
+    # the instructor writes too (their call, 11.12.2026) — on any evening
     was = row(pair_task)
-    checks["write: the instructor (view-only) → refused, unchanged"] = \
-        (write(boss, pair_task, "DONE") or {}).get("status") == "instructor" and row(pair_task) == was
+    res = write(boss, pair_task, "DONE")
+    checks["write: the instructor → ok on a pair's task (since 11.12.2026 the instructor writes)"] = \
+        (res or {}).get("status") == "ok" and row(pair_task)["status"] == "DONE"
+    write(boss, pair_task, was["status"])              # back as it was
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT id FROM tasks WHERE mishmar_id = 1 ORDER BY id LIMIT 1")
+    staff_task = (cur.fetchone() or [None])[0]
+    if staff_task:
+        was = row(staff_task)
+        res = write(boss, staff_task, "IN PROGRESS")
+        checks["write: the instructor → ok on a staff evening's task (#01, no pair)"] = \
+            (res or {}).get("status") == "ok" and row(staff_task)["status"] == "IN PROGRESS"
+        write(boss, staff_task, was["status"])
 
     # ---- the workfile: one evening whole, for its pair and the instructor
     # The trainee's evening with the most slots (the one --on picked, if any).
@@ -450,12 +486,20 @@ def main(argv: list[str]) -> int:
         "empty text": (add(trainee, wf_mid, "   ") or {}).get("status") == "invalid_text",
         "long text": (add(trainee, wf_mid, "א" * 301) or {}).get("status") == "invalid_text",
         "another evening": (add(trainee, other_mid, "x") or {}).get("status") == "forbidden",
-        "the instructor": (add(boss, wf_mid, "x") or {}).get("status") == "instructor",
         "anon": add(trainee, wf_mid, "x", role="anon") == "denied",
         "signed out": (add(None, wf_mid, "x") or {}).get("status") == "signed_out",
     }
-    checks["add: bad category / empty / long / another evening / instructor / anon refused, nothing in"] = \
+    checks["add: bad category / empty / long / another evening / anon refused, nothing in"] = \
         all(refused_add.values()) and (count_tasks(wf_mid), count_tasks(other_mid)) == before_n
+    res = add(boss, other_mid, "משימה של המדריך")
+    boss_task = ((res or {}).get("task") or {}).get("id")
+    checks["add: the instructor → ok on any evening, a pair task"] = \
+        (res or {}).get("status") == "ok" and bool(boss_task) and row(boss_task)["student_id"] is None
+    if boss_task:
+        res = edit(boss, boss_task, "נערכה על ידי המדריך", "", None, None)
+        ok_edit = (res or {}).get("status") == "ok" and row(boss_task)["task_description"] == "נערכה על ידי המדריך"
+        ok_del = (delete(boss, boss_task) or {}).get("status") == "ok" and row(boss_task) is None
+        checks["edit / delete: the instructor → ok on any evening"] = ok_edit and ok_del
 
     tid = added[0] if added else 0
     was = row(tid)
@@ -477,18 +521,16 @@ def main(argv: list[str]) -> int:
     refused_edit = {
         "a slot of another evening": (edit(trainee, tid, "x", "", None, other_slot) or {}).get("status") == "forbidden",
         "another evening's task": (edit(trainee, foreign_task, "x", "", None, None) or {}).get("status") == "forbidden",
-        "the instructor": (edit(boss, tid, "x", "", None, None) or {}).get("status") == "instructor",
         "anon": edit(trainee, tid, "x", "", None, None, role="anon") == "denied",
     }
-    checks["edit: another evening's slot / task, the instructor, anon refused — unchanged"] = \
+    checks["edit: another evening's slot / task, anon refused — unchanged"] = \
         all(refused_edit.values()) and row(tid) == was and row(foreign_task) == was_foreign
 
     refused_del = {
         "another evening's task": (delete(trainee, foreign_task) or {}).get("status") == "forbidden",
-        "the instructor": (delete(boss, tid) or {}).get("status") == "instructor",
         "anon": delete(trainee, tid, role="anon") == "denied",
     }
-    checks["delete: another evening's task, the instructor, anon refused — still there"] = \
+    checks["delete: another evening's task, anon refused — still there"] = \
         all(refused_del.values()) and row(foreign_task) is not None and row(tid) is not None
     gone = all((delete(trainee, t) or {}).get("status") == "ok" for t in added)
     checks["delete: the pair's own task → gone"] = gone and all(row(t) is None for t in added)
@@ -544,12 +586,14 @@ def main(argv: list[str]) -> int:
                                 or {}).get("status") == "not_linked",
             "another evening": (call("authenticated", trainee, q, other_args) or {}).get("status") == "forbidden",
             "missing": (call("authenticated", trainee, q, gone_args) or {}).get("status") == "forbidden",
-            "the instructor": (call("authenticated", boss, q, mine_args) or {}).get("status") == "instructor",
+            # the instructor may write on any evening — but not on one that is not there
+            "the instructor, a missing one": (call("authenticated", boss, q, gone_args)
+                                              or {}).get("status") == "forbidden",
         }
     bad = {name: [k for k, v in r.items() if not v] for name, r in refused_structure.items()
            if not all(r.values())}
-    checks["structure: anon / signed out / e-mail / unknown / another evening / missing / instructor "
-           "refused, at every one of the nine doors"] = not bad
+    checks["structure: anon / signed out / e-mail / unknown / another evening / missing (the instructor's "
+           "too) refused, at every one of the nine doors"] = not bad
     if bad:
         checks[f"structure refusals that failed: {bad}"] = False
     invalid = {
@@ -591,6 +635,24 @@ def main(argv: list[str]) -> int:
     cur.execute("SELECT count(*) FROM lesson_speakers WHERE id = %s", (added_person or 0,))
     checks["structure: the person removed → ok, gone"] = (res or {}).get("status") == "ok" \
         and cur.fetchone()[0] == 0
+
+    # the instructor writes on ANY evening (11.12.2026) — another pair's here —
+    # and the journal records it in the instructor's own name
+    res = call("authenticated", boss, doors["v2_add_person"][0], (other_slot, "מועמד המדריך", "", "", False))
+    boss_person = ((res or {}).get("result") or {}).get("person")
+    checks["structure: the instructor → ok on another pair's evening; the answer is the instructor's view"] = \
+        (res or {}).get("status") == "ok" and res["workfile"]["viewer"] == "instructor" \
+        and res["workfile"]["mishmar"]["id"] == other_mid
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT count(*) FROM speaker_outreach WHERE student_id = %s", (inst_id,))
+    boss_journal = cur.fetchone()[0]
+    res = call("authenticated", boss, doors["v2_set_person_status"][0], (boss_person or 0, "📩 נשלחה פנייה"))
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT count(*) FROM speaker_outreach WHERE student_id = %s", (inst_id,))
+    checks["structure: the instructor's approach → one line in the journal, in the instructor's name"] = \
+        (res or {}).get("status") == "ok" and cur.fetchone()[0] == boss_journal + 1
+    res = call("authenticated", boss, doors["v2_remove_person"][0], (boss_person or 0,))
+    checks["structure: the instructor removes it → ok"] = (res or {}).get("status") == "ok"
 
     # ---- logistics, the invitation, feedback and the budget (stage 2ג): who may
     # write, the refusals by name, what each door leaves. What they write next
@@ -658,12 +720,13 @@ def main(argv: list[str]) -> int:
                                 or {}).get("status") == "not_linked",
             "another evening": (call("authenticated", trainee, q, other_args) or {}).get("status") == "forbidden",
             "missing": (call("authenticated", trainee, q, gone_args) or {}).get("status") == "forbidden",
-            "the instructor": (call("authenticated", boss, q, mine_args) or {}).get("status") == "instructor",
+            "the instructor, a missing one": (call("authenticated", boss, q, gone_args)
+                                              or {}).get("status") == "forbidden",
         }
     bad = {name: [k for k, v in r.items() if not v] for name, r in refused_after.items()
            if not all(r.values())}
-    checks["after: anon / signed out / e-mail / unknown / another evening / missing / instructor "
-           "refused, at every one of the seven doors"] = not bad
+    checks["after: anon / signed out / e-mail / unknown / another evening / missing (the instructor's "
+           "too) refused, at every one of the seven doors"] = not bad
     if bad:
         checks[f"after refusals that failed: {bad}"] = False
     fb_q, bud_q = after_doors["v2_add_feedback"][0], after_doors["v2_add_budget"][0]
@@ -747,6 +810,15 @@ def main(argv: list[str]) -> int:
     res = call("authenticated", trainee, fb_q, (wf_mid, entries))
     checks["after: the same slot again → nothing, no second row"] = (res or {}).get("status") == "nothing" \
         and one("SELECT count(*) FROM feedback WHERE mishmar_id = %s", (wf_mid,))[0] == n_fb
+    # the instructor rates the same slot: their own row, in their own name
+    res = call("authenticated", boss, fb_q, (wf_mid, entries))
+    mine_rows = [f for f in (res or {}).get("workfile", {}).get("feedback", []) if f["mine"]]
+    checks["after: the instructor's feedback → ok, one more row in the instructor's name, «mine» to them"] = \
+        (res or {}).get("status") == "ok" and res["workfile"]["viewer"] == "instructor" \
+        and one("SELECT count(*) FROM feedback WHERE mishmar_id = %s AND student_id = %s",
+                (wf_mid, inst_id))[0] == 1 \
+        and len(mine_rows) == 1 and one("SELECT count(*) FROM feedback WHERE mishmar_id = %s",
+                                         (wf_mid,))[0] == n_fb + 1
 
     res = call("authenticated", trainee, bud_q, (wf_mid, lines))
     rows_bud = cur.execute("RESET ROLE") or cur.execute(
@@ -768,6 +840,85 @@ def main(argv: list[str]) -> int:
     cur.execute("DELETE FROM budget WHERE mishmar_id IN (%s, %s)", (wf_mid, other_mid))
     cur.execute("DELETE FROM logistics_items WHERE id IN (%s, %s)", (my_item, other_item))
     cur.execute("DELETE FROM tasks WHERE id = %s", (fb_task,))
+
+    # ---- stage 1 of leaving Streamlit: the nightly close, the ping, the accounts
+    checks["cron: v2.sql (run twice) schedules ONE nightly close, 01:00 UTC, with Israel's date"] = \
+        len(jobs) == 1 and jobs[0][1] == "0 1 * * *" and "v2_private.close_past_tasks" in jobs[0][2] \
+        and "Asia/Jerusalem" in jobs[0][2]
+    cur.execute("RESET ROLE")
+    ping_anon = call("anon", None, "SELECT public.v2_ping()")
+    ping_auth = call("authenticated", trainee, "SELECT public.v2_ping()")
+    cur.execute("RESET ROLE")
+    cur.execute("""SELECT p.prosecdef, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                    WHERE n.nspname = 'public' AND p.proname = 'v2_ping'""")
+    secdef, body = cur.fetchone()
+    checks["ping: anon and signed-in → {ok, v2}; invoker, reads no table"] = \
+        ping_anon == ping_auth and ping_anon.get("ok") is True and isinstance(ping_anon.get("v2"), int) \
+        and secdef is False and "from" not in body.lower()
+    home = call("authenticated", trainee)
+    checks["home: the trainee's answer carries the v2 version"] = (home or {}).get("v2") == ping_anon.get("v2")
+    lst = call("authenticated", boss)
+    checks["home: the instructor's answer carries every evening (id, date, topic, pair) and no e-mail"] = \
+        isinstance(lst, dict) and lst.get("v2") == ping_anon.get("v2") \
+        and sorted(m["id"] for m in lst.get("mishmarim", [])) == sorted(
+            r[0] for r in (cur.execute("RESET ROLE") or cur.execute("SELECT id FROM mishmarim") or cur.fetchall())) \
+        and not (keys_in(lst) & FORBIDDEN_KEYS)
+
+    cur.execute("RESET ROLE")
+    cur.execute("""INSERT INTO auth.users (email, last_sign_in_at, raw_app_meta_data) VALUES
+                     (%s, now() - interval '1 day', '{"provider": "google"}'),
+                     ('Stranger.Test@Example.ORG', now(), '{"provider": "google"}'),
+                     ('password.only@example.org', now(), '{"provider": "email"}')""", (EMAIL,))
+    accounts = lambda claims, role="authenticated": call(role, claims, "SELECT public.v2_accounts()")
+    link = lambda claims, sid, em, role="authenticated": call(role, claims, "SELECT public.v2_link_account(%s, %s)",
+                                                               (sid, em))
+    acc = accounts(boss)
+    people = {r["id"]: r for r in (acc or {}).get("people", [])}
+    pending = [r["email"] for r in (acc or {}).get("pending", [])]
+    checks["accounts: the instructor → every row, its address and last sign-in; the sign-ins on no row"] = \
+        (acc or {}).get("status") == "ok" and people.get(me_id, {}).get("email") == EMAIL \
+        and people[me_id].get("last_sign_in") is not None and people.get(inst_id, {}).get("me") is True \
+        and pending == ["stranger.test@example.org"]
+    checks["accounts: a trainee, an unknown address, signed out, anon → refused"] = \
+        (accounts(trainee) or {}).get("status") == "forbidden" \
+        and (accounts({"email": "someone@example.org", **GOOGLE}) or {}).get("status") == "forbidden" \
+        and (accounts(None) or {}).get("status") == "signed_out" and accounts(trainee, role="anon") == "denied"
+    res = link(boss, other_id, "  Stranger.Test@Example.ORG ")
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT email FROM students WHERE id = %s", (other_id,))
+    stored = cur.fetchone()[0]
+    checks["link: the instructor links a pending sign-in → stored lower-case; it leaves «pending»"] = \
+        (res or {}).get("status") == "ok" and stored == "stranger.test@example.org" \
+        and "stranger.test@example.org" not in [r["email"] for r in res.get("pending", [])]
+    refused_link = {
+        "taken": (link(boss, other_id, EMAIL.upper()) or {}).get("status") == "taken",
+        "self": (link(boss, inst_id, "new.address@example.org") or {}).get("status") == "self",
+        "invalid_email": (link(boss, other_id, "not an address") or {}).get("status") == "invalid_email",
+        "not_found": (link(boss, 2_000_000, "x@example.org") or {}).get("status") == "not_found",
+        "a trainee": (link(trainee, other_id, "x@example.org") or {}).get("status") == "forbidden",
+        "anon": link(trainee, other_id, "x@example.org", role="anon") == "denied",
+    }
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT email FROM students WHERE id = %s", (other_id,))
+    checks[f"link: taken / self / invalid / missing / a trainee / anon → refused by name, unchanged"] = \
+        all(refused_link.values()) and cur.fetchone()[0] == "stranger.test@example.org"
+    if not all(refused_link.values()):
+        checks[f"link refusals that failed: {[k for k, v in refused_link.items() if not v]}"] = False
+    res = link(boss, other_id, "")
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT email FROM students WHERE id = %s", (other_id,))
+    checks["link: an empty address unlinks"] = (res or {}).get("status") == "ok" and cur.fetchone()[0] is None
+    try:
+        cur.execute("UPDATE students SET email = %s WHERE id = %s", (EMAIL, other_id))
+        checks["schema 10: one address on two rows is refused by the database"] = False
+    except psycopg2.errors.UniqueViolation:
+        checks["schema 10: one address on two rows is refused by the database"] = True
+    try:
+        cur.execute("UPDATE students SET email = %s WHERE id = %s", ("Upper@Example.org", other_id))
+        checks["schema 10: an address not in lower case is refused by the database"] = False
+    except psycopg2.errors.CheckViolation:
+        checks["schema 10: an address not in lower case is refused by the database"] = True
+    cur.execute("DELETE FROM auth.users")
 
     # ---- the twins: the SQL copies of dm's rules must give the same answers
     cur.execute("RESET ROLE")
@@ -810,7 +961,10 @@ def main(argv: list[str]) -> int:
             cur.execute("RESET ROLE")
     for inner in ("SELECT * FROM v2_private.caller()", f"SELECT v2_private.home_of({me_id})",
                   f"SELECT v2_private.sync_lesson_tasks({wf_mid})",
-                  "SELECT v2_private.record_outreach('✅ סגור', 'x', 1, 1)"):
+                  "SELECT v2_private.record_outreach('✅ סגור', 'x', 1, 1)",
+                  "SELECT v2_private.set_instructor_email('x@example.org')",
+                  "SELECT v2_private.close_past_tasks(current_date)",
+                  f"SELECT v2_private.accounts_of({me_id})"):
         name = inner.split("v2_private.")[1].split("(")[0]
         cur.execute("SET ROLE authenticated")
         try:
@@ -822,7 +976,7 @@ def main(argv: list[str]) -> int:
             cur.execute("RESET ROLE")
     cur.execute(LEAKS)
     leaks = [list(r) for r in cur.fetchall()]
-    checks["catalog: only the twenty-three doors, only for authenticated"] = leaks == EXPECTED_LEAKS
+    checks["catalog: only the twenty-six doors, only for authenticated — and v2_ping for anon too"] = leaks == EXPECTED_LEAKS
 
     if export and checks.get("linked address → ok (case-insensitive)"):
         # placeholders for people: the demo must not carry real names

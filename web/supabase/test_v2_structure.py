@@ -55,6 +55,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SQL = Path(__file__).with_name("v2.sql")
 EMAIL = "trainee.parity@example.org"
+INSTRUCTOR_EMAIL = "instructor.parity@example.org"
 GOOGLE = {"app_metadata": {"provider": "google"}}
 
 # the Streamlit slot editor's lists (app.LESSON_ROLES / LESSON_FORMATS) and a
@@ -156,11 +157,14 @@ def main(argv: list[str]) -> int:
     both("""INSERT INTO speakers (name, title, source_type) VALUES ('רות לוי', 'ד״ר', 'original_44')
             ON CONFLICT DO NOTHING""")
     claims = json.dumps({"email": EMAIL, **GOOGLE})
+    # who writes: the trainee, until the instructor's scenario near the end
+    # swaps in the instructor (their call, 11.12.2026: they write on any evening)
+    actor = {"id": me, "claims": claims}
 
     # ---- the two sides of one step
 
     def door(fn: str, *args):
-        sc.execute("SELECT set_config('request.jwt.claims', %s, false)", (claims,))
+        sc.execute("SELECT set_config('request.jwt.claims', %s, false)", (actor["claims"],))
         sc.execute("SET ROLE authenticated")
         try:
             sc.execute(f"SELECT public.{fn}({', '.join(['%s'] * len(args))})", args)
@@ -303,15 +307,15 @@ def main(argv: list[str]) -> int:
             mid = l["mishmar_id"]
             name, phone, room = op["name"].strip(), op["phone"].strip(), op["room"].strip()
             if dm.is_chavurot(l):                                          # app._add_presenter_clicked
-                dm.add_chavurot_presenter(l["id"], name, room=room or None, student_id=me)
+                dm.add_chavurot_presenter(l["id"], name, room=room or None, student_id=actor["id"])
             else:
-                cid = dm.add_lesson_speaker(l["id"], name, phone=phone, student_id=me)
+                cid = dm.add_lesson_speaker(l["id"], name, phone=phone, student_id=actor["id"])
                 if op["close"]:
                     if dm.is_panel(l):                                     # app._add_panelist_clicked
-                        r = dm.close_panelist(cid, mishmar_id=mid, student_id=me)
+                        r = dm.close_panelist(cid, mishmar_id=mid, student_id=actor["id"])
                         res = {"closed": r["closed"], "logged": r["logged"]}
                     else:                                                  # app._add_candidate_clicked
-                        r = dm.close_lesson_speaker(l["id"], name, mishmar_id=mid, student_id=me,
+                        r = dm.close_lesson_speaker(l["id"], name, mishmar_id=mid, student_id=actor["id"],
                                                     candidate_id=cid)
                         res = {"closed": r["closed"], "removed": r["removed"], "logged": r["logged"]}
         elif kind == "edit_person":
@@ -329,15 +333,15 @@ def main(argv: list[str]) -> int:
             mid = l["mishmar_id"]
             if dm.is_panel(l):                                             # app._panelist_status_changed
                 res["logged"] = dm.update_lesson_speaker_status(p["id"], op["status"], mishmar_id=mid,
-                                                                student_id=me)
+                                                                student_id=actor["id"])
                 dm.refresh_panel_speakers(l["id"])
             elif op["status"] == "✅ סגור":                                 # app._close_candidate
-                r = dm.close_lesson_speaker(l["id"], p["name"], mishmar_id=mid, student_id=me,
+                r = dm.close_lesson_speaker(l["id"], p["name"], mishmar_id=mid, student_id=actor["id"],
                                             candidate_id=p["id"])
                 res = {"closed": r["closed"], "removed": r["removed"], "logged": r["logged"]}
             else:                                                          # app._candidate_status_changed
                 res["logged"] = dm.update_lesson_speaker_status(p["id"], op["status"], mishmar_id=mid,
-                                                                student_id=me)
+                                                                student_id=actor["id"])
         elif kind == "remove_person":
             p = dm._one(dm._t("lesson_speakers").select("*").eq("id", op["person"]).execute())
             l = lesson(p["lesson_id"])
@@ -824,7 +828,7 @@ def main(argv: list[str]) -> int:
                 if r is not None and (not isinstance(r, int) or not 1 <= r <= 5):
                     return "invalid_rating"
             names = dm.slot_names(dm.get_lessons(mid))
-            mine = {f.get("lesson_title") for f in dm.get_feedback_for_mishmar(mid) if f.get("student_id") == me}
+            mine = {f.get("lesson_title") for f in dm.get_feedback_for_mishmar(mid) if f.get("student_id") == actor["id"]}
             plain = [l for l in dm.get_lessons(mid) if not l.get("is_break")]
             fresh = [e for e in op["entries"] if e.get("rating") is not None
                      and names[plain[e["pos"]]["id"]] not in mine]
@@ -855,7 +859,7 @@ def main(argv: list[str]) -> int:
         elif kind == "add_feedback":                                   # app._save_feedback_clicked
             lessons_ = [l for l in dm.get_lessons(mid) if not l.get("is_break")]
             names = dm.slot_names(lessons_)
-            mine = {f.get("lesson_title") for f in dm.get_feedback_for_mishmar(mid) if f.get("student_id") == me}
+            mine = {f.get("lesson_title") for f in dm.get_feedback_for_mishmar(mid) if f.get("student_id") == actor["id"]}
             open_fb = [t["id"] for t in dm.get_tasks_for_mishmar(mid)
                        if dm.is_feedback_task(t) and t["status"] != "DONE"]
             n = 0
@@ -865,7 +869,7 @@ def main(argv: list[str]) -> int:
                 if name in mine or e.get("rating") is None:
                     continue
                 dm.add_feedback(mid, rating=e["rating"], lesson_id=l["id"], lesson_title=name,
-                                speaker_name=l.get("speaker_name"), student_id=me,
+                                speaker_name=l.get("speaker_name"), student_id=actor["id"],
                                 what_worked=(e.get("what_worked") or None))
                 n += 1
             if n:
@@ -993,6 +997,94 @@ def main(argv: list[str]) -> int:
     checks["2ג coverage: every answer of every door was given"] = not after_unseen
     if after_unseen:
         unseen = unseen + after_unseen
+
+    # ---- the instructor writes (11.12.2026): on an evening that is NOT the
+    # trainee's, in the instructor's own name — the doors against the app's
+    # callbacks run with the instructor's student_id
+    pc.execute("SELECT id FROM students WHERE role = 'instructor' ORDER BY id LIMIT 1")
+    inst = pc.fetchone()[0]
+    both("UPDATE students SET email = %s WHERE id = %s", (INSTRUCTOR_EMAIL, inst))
+    pc.execute("""SELECT m.id FROM mishmarim m
+                   WHERE NOT EXISTS (SELECT 1 FROM assignments a WHERE a.mishmar_id = m.id AND a.student_id = %s)
+                     AND EXISTS (SELECT 1 FROM lessons l WHERE l.mishmar_id = m.id AND NOT l.is_break)
+                   ORDER BY m.id LIMIT 1""", (me,))
+    X = pc.fetchone()[0]
+    mids.append(X)
+    inst_from = len(log)
+    after_from = len(after_log)
+    if not fail:
+        actor.update(id=inst, claims=json.dumps({"email": INSTRUCTOR_EMAIL, **GOOGLE}))
+        n_people = len(person_ids(pc, slot_ids(pc, X)[0]))
+        for n, op in enumerate([
+                {"op": "add_person", "slot": (X, 0), "name": "מרצה של המדריך", "phone": "050-7777777",
+                 "room": "", "close": False},
+                {"op": "set_status", "who": (X, 0, n_people), "status": "📩 נשלחה פנייה"},
+                {"op": "set_status", "who": (X, 0, n_people), "status": "✅ סגור"},
+                {"op": "save_slot", "slot": (X, 2), "title": "מקטע של המדריך", "duration": 75, "role": "",
+                 "format": "", "description": "", "link": ""},
+                {"op": "add_slot", "mid": X, "kind": "lesson"}]):
+            if not step(op, f"instructor #{n}"):
+                break
+        if not fail:
+            both("UPDATE mishmarim SET gregorian_date = '1.1.2026' WHERE id = %s", (X,))
+            for n, op in enumerate([
+                    {"op": "add_logistics", "mid": X, "label": "כיבוד מהמדריך"},
+                    {"op": "add_feedback", "mid": X, "entries": [{"pos": 0, "rating": 5, "what_worked": "מהמדריך"}]},
+                    {"op": "add_budget", "mid": X, "lines": [{"expense_type": "כיבוד", "description": "",
+                                                              "actual_cost": 80}]}]):
+                if not after_step(op, f"instructor after #{n}"):
+                    break
+        actor.update(id=me, claims=claims)
+    pc.execute("SELECT count(*) FROM speaker_outreach WHERE student_id = %s", (inst,))
+    checks["the instructor: writes on another pair's evening, in their own name — the same in both"] = \
+        not fail and len(log) - inst_from == 5 and len(after_log) - after_from == 3 and pc.fetchone()[0] >= 2
+
+    # ---- the nightly close: TWIN of dm.close_past_mishmar_tasks, on both copies
+    # — on several days, a reopened task, a postponed evening
+    from datetime import date as _d
+
+    def all_tasks(cur):
+        cur.execute("SELECT mishmar_id, task_description, status FROM tasks")
+        return sorted(cur.fetchall())
+
+    def marks(cur):
+        cur.execute("SELECT value FROM app_meta WHERE key = 'past_closed'")
+        r = cur.fetchone()
+        return r[0] if r else None
+
+    def close_on(day: str, label: str) -> bool:
+        a = dm.close_past_mishmar_tasks(_d.fromisoformat(day))
+        sc.execute("SELECT v2_private.close_past_tasks(%s::date)", (day,))
+        b = sc.fetchone()[0]
+        same = (a["mishmarim"], a["closed"]) == (b["mishmarim"], b["closed"]) \
+            and all_tasks(pc) == all_tasks(sc) and marks(pc) == marks(sc)
+        if not same:
+            fail.update(step=label, why="the close differs", python=a, sql=b,
+                        marks={"python": marks(pc), "sql": marks(sc)})
+        close_log.append({"day": day, "python": a, "sql": b})
+        return same
+
+    close_log: list[dict] = []
+    if not fail:
+        # 17.12 is #14's own day — not past yet (the night runs to 02:00); 18.12 is
+        for day in ("2026-09-01", "2026-10-16", "2026-12-04", "2026-12-17", "2026-12-18", "2026-12-18",
+                    "2027-03-01"):
+            if not close_on(day, f"close {day}"):
+                break
+    if not fail:
+        # a task reopened after its evening closed stays open: the close never fights a human
+        both("""UPDATE tasks SET status = 'TO DO' WHERE id = (SELECT t.id FROM tasks t
+                 WHERE t.mishmar_id = 14 AND t.status = 'DONE' ORDER BY t.task_description LIMIT 1)""")
+        close_on("2027-03-02", "close: a reopened task")
+    if not fail:
+        # #21 postponed after it closed: a new date is a new evening to the closer
+        both("UPDATE mishmarim SET gregorian_date = '18.3.2027' WHERE id = 21")
+        both("UPDATE tasks SET status = 'TO DO' WHERE mishmar_id = 21 AND task_description NOT LIKE '%%משוב%%'")
+        close_on("2027-03-10", "close: postponed, before the new date")
+        close_on("2027-03-20", "close: postponed, after the new date")
+    closed_any = sum(e["python"]["closed"] for e in close_log)
+    checks["the nightly close: the same evenings, tasks and marks as dm on every day, a reopened task left "
+           "open, a postponed evening closed again"] = not fail and len(close_log) == 10 and closed_any > 0
 
     print(json.dumps({"ok": all(checks.values()), "checks": checks, "steps": len(log),
                       **({"never_seen": unseen} if unseen else {}),

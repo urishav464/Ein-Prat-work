@@ -193,6 +193,30 @@ CREATE INDEX IF NOT EXISTS idx_cache_created     ON search_cache(created_at);
 -- עד שהקובץ רץ פעם שנייה. לכן כל ADD COLUMN יושב כאן, מעל סעיף 5.
 -- ---------------------------------------------------------------------------
 
+-- כתובת Google של חניך (גרסה 10): היא כל הכניסה לאתר, ולכן כתובה פעם אחת
+-- ובאותיות קטנות. קודם הייתה טקסט חופשי בלי שום אכיפה, ו-v2_private.caller()
+-- מצא אותה ב-LIMIT 1 — כתובת כפולה הייתה בוחרת שורה אחת בשקט. מנרמלים קודם
+-- (חמש כתובות לא היו מנורמלות, אף אחת לא כפולה), ורק אז אוכפים. כתובת שמופיעה
+-- פעמיים עוצרת את ההרצה ומציינת את מספרי השורות — לעולם לא את הכתובת עצמה.
+UPDATE students SET email = nullif(lower(btrim(email)), '')
+ WHERE email IS DISTINCT FROM nullif(lower(btrim(email)), '');
+DO $$
+DECLARE
+    dup text;
+BEGIN
+    SELECT string_agg(ids, '; ') INTO dup FROM (
+        SELECT string_agg(id::text, ', ' ORDER BY id) AS ids FROM students
+         WHERE email IS NOT NULL GROUP BY email HAVING count(*) > 1) d;
+    IF dup IS NOT NULL THEN
+        RAISE EXCEPTION 'one Google address sits on several students rows (ids: %) — fix them, then run again', dup;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'students_email_normalised') THEN
+        ALTER TABLE students ADD CONSTRAINT students_email_normalised
+            CHECK (email IS NULL OR (email = lower(btrim(email)) AND email <> ''));
+    END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS students_email_unique ON students (email) WHERE email IS NOT NULL;
+
 -- שיעור נושא משך; הפסקות הן שורות לוז מלאות; דף מקורות נשמר כקישור.
 ALTER TABLE lessons ADD COLUMN IF NOT EXISTS duration_minutes integer;
 ALTER TABLE lessons ADD COLUMN IF NOT EXISTS is_break boolean NOT NULL DEFAULT false;
@@ -524,6 +548,7 @@ GRANT ALL ON speaker_searches TO service_role;
 REVOKE ALL ON speaker_searches FROM anon, authenticated;
 
 -- מסמן שהסכימה הותקנה, כדי שהאפליקציה תוכל לומר משהו מועיל אם לא.
+-- 10: כתובות Google מנורמלות וייחודיות (סעיף 4ב).
 INSERT INTO app_meta (key, value)
-VALUES ('schema_version', '9')
+VALUES ('schema_version', '10')
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;

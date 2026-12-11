@@ -46,7 +46,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-CHROME = os.environ.get("MISHMAR_CHROME", "/opt/pw-browsers/chromium-1194/chrome-linux/chrome")
+def _find_chrome() -> str:
+    """The pre-installed Chromium, whatever its build number this container has."""
+    import glob, re
+    found = sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome"),
+                   key=lambda p: int(re.search(r"chromium-(\d+)", p).group(1)))
+    return found[-1] if found else "/opt/pw-browsers/chromium/chrome-linux/chrome"
+
+
+CHROME = os.environ.get("MISHMAR_CHROME") or _find_chrome()
 FORBIDDEN = ("🗑", "אפס", "מחק")
 
 

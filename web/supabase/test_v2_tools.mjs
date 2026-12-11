@@ -117,9 +117,12 @@ async function handler() {
     passed &&= r.body.status === status && r.calls.upload.length === 0;
   }
   checks["v2_workfile's refusals pass through as they are — nothing stored"] = passed;
+  // since 11.12.2026 the instructor writes on any evening — and uploads with it
   const instructor = await run(request(), { wf: { ...evening(), viewer: "instructor" } });
-  checks["the instructor (viewer «instructor») → refused, nothing stored"] =
-    instructor.body.status === "instructor" && instructor.calls.upload.length === 0;
+  const stranger = await run(request(), { wf: { ...evening(), viewer: "someone" } });
+  checks["the instructor (viewer «instructor») → stored; any other viewer → forbidden, nothing stored"] =
+    instructor.body.status === "ok" && instructor.calls.upload.length === 1
+    && stranger.body.status === "forbidden" && stranger.calls.upload.length === 0;
 
   // what: a slot or a presenter of THIS evening — never a break
   const outside = [
@@ -200,8 +203,9 @@ async function handler() {
   checks["an invitation that is not a PNG / JPG / WEBP (pdf, gif, svg, docx, no extension) → bad_type"] = passed;
   const invBoss = await run(request({ fields: fields("invitation", 5), file: poster }),
                             { wf: { ...evening(), viewer: "instructor" } });
-  checks["the instructor's invitation → refused, nothing stored"] =
-    invBoss.body.status === "instructor" && invBoss.calls.upload.length === 0;
+  checks["the instructor's invitation → stored, at the evening's key"] =
+    invBoss.body.status === "ok" && /^mishmar-05\/invitation-/.test(invBoss.body.path ?? "")
+    && invBoss.calls.upload.length === 1;
   return { checks, facts };
 }
 
