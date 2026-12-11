@@ -2,7 +2,7 @@
 data_manager.py — the single data seam for the Mishmar management app.
 
 SCOPE IS HARDCODED: שנה ב' · תשפ"ז · 5787 · 2026-2027 · מדרשת עין פרת.
-19 Mishmarim (21 on the calendar; #08 and #11 cancelled), 8 trainees. There is
+18 Mishmarim (21 on the calendar; #08, #11 and #13 cancelled), 8 trainees. There is
 no year-switcher and there must not be one.
 
 STORAGE IS SUPABASE. Nothing else in the codebase talks to it. Credentials come
@@ -36,7 +36,7 @@ GREGORIAN_SPAN = "2026-2027"
 PROGRAMME = "שנה ב'"
 INSTITUTION = "מדרשת עין פרת"
 
-TOTAL_MISHMARIM = 19          # 21 on the calendar, #08 and #11 cancelled (2.11.2026)
+TOTAL_MISHMARIM = 18          # 21 on the calendar, #08 and #11 cancelled (2.11.2026), #13 (11.12.2026)
 TOTAL_STUDENTS = 8
 STAFF_BUILT_MISHMARIM = (1, 2)
 
@@ -224,7 +224,7 @@ def _now_iso() -> str:
 # check a database one version behind looks perfectly healthy and then throws a
 # redacted APIError deep inside a screen — which is exactly how a missing
 # `logistics_items` blanked the whole workfile instead of saying «run the SQL».
-REQUIRED_SCHEMA_VERSION = 9
+REQUIRED_SCHEMA_VERSION = 10   # 10: students.email lower-case, unique (v2 sign-in)
 
 
 def _missing_relation(exc: Exception) -> bool:
@@ -739,7 +739,10 @@ def get_student_by_email(email: str) -> Optional[dict]:
 
 
 def set_student_email(student_id: int, email: Optional[str]) -> bool:
-    value = (email or "").strip() or None
+    """Lower-case and trimmed, as schema 10's CHECK demands and as the site's
+    v2_link_account stores it (its twin) — Google answers with the address in
+    lower case, and v2_private.caller() matches it exactly."""
+    value = (email or "").strip().lower() or None
     resp = _t("students").update({"email": value}).eq("id", student_id).execute()
     return bool(_rows(resp))
 

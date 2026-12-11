@@ -51,7 +51,16 @@ paths:
   updated_at='<stamp>'`. The classifier: `אחרי` also catches «תודה», `יום המשמר` catches «מתנות»
   (both read as «מרצים» before, and were dated two weeks early). A failure is not cached (the next run retries) and is printed to stderr. `app.py` runs it once per day per process (`_close_past_today`, a `cache_resource` keyed on
   the date, right after `bootstrap`): one `app_meta` read on the first run of a day, the close
-  itself when an evening has just passed. In `_WRITES` as `(tasks, app_meta)`. The harness fixture
+  itself when an evening has just passed. In `_WRITES` as `(tasks, app_meta)`. **It no longer
+  waits for someone to open Streamlit:** its SQL twin `v2_private.close_past_tasks(p_today)` in
+  `web/supabase/v2.sql` (same marks, same stripped date, same predicate, one stamp, `FOR UPDATE` on
+  the `past_closed` row) runs every night by pg_cron — job `mishmar-close-past-evenings`, `0 1 * * *`
+  UTC = 03:00 in Israel, after the 02:00 end, called with `(now() AT TIME ZONE 'Asia/Jerusalem')::date`.
+  `v2.sql` registers the job only when `cron.schedule` exists (pg_cron: Database → Extensions), so the
+  file still runs on the local PG16, where `test_v2.py` stubs `cron` to see the job registered.
+  Both closers may run on the same day: the marks make the second a no-op. `test_v2_structure.py`
+  runs both on two copies over a calendar (before, on and after an evening's day, twice, a reopened
+  task, a postponed evening) and catches three planted bugs (`<=`, a bare mark, the feedback task). The harness fixture
   marks #03 and #05 closed-already, because the sweep clicks open tasks on them and the fixture's
   dates are the real calendar. Upserts on `app_meta` pass `on_conflict="key"`: PostgREST would use the
   primary key anyway, but the shim falls back to `id` and raised a duplicate key.
@@ -59,18 +68,28 @@ paths:
 - **`lessons` is deliberately not four rows** — `slot_order` is 1..N, `lesson_role` free text (the archive holds ceremonies and song circles).
 - **`budget_used` is a view**, never a stored column.
 - **Seeding does not archive `students_tasks.md`** — the checkout is rebuilt from git on every deploy, so an `app_meta` flag guards the seed instead of a rename.
-- **The season's pairs are generated, and the generator owns five files.** `scripts/assign_trainees.py` (an exact search in a fixed order → deterministic, re-running produces no diff) assigns the trainee Mishmarim — #03–#21 less the cancelled #08 and #11: 17 evenings, 34 seats — over the **eight** trainees as 6×4 + 2×5, and writes `migrations/2026-09-assign-trainees.sql` (one transaction; `UPDATE students` by a **frozen** name→id map, `DELETE` the retired ids, the cancellation — below — then `DELETE FROM assignments` for #03–#21, `INSERT … ON CONFLICT DO NOTHING` ×34 — idempotent) **and** the owners in `Mishmer-section/2026-27/schedule.md`, `students.md`, and in `students_tasks.md` BOTH the «אחראים» lines and the index table, so the seed, the docs and the database agree. Five things about it are load-bearing:
+- **The season's pairs are generated, and the generator owns five files.** `scripts/assign_trainees.py` (an exact search in a fixed order → deterministic, re-running produces no diff) assigns the trainee Mishmarim — #03–#21 less the cancelled #08, #11 and #13: 16 evenings, 32 seats — over the **eight** trainees, four each, and writes `migrations/2026-09-assign-trainees.sql` (one transaction; `UPDATE students` by a **frozen** name→id map, `DELETE` the retired ids, the cancellation — below — then `DELETE FROM assignments` for #03–#21, `INSERT … ON CONFLICT DO NOTHING` ×32 — idempotent) **and** the owners in `Mishmer-section/2026-27/schedule.md`, `students.md`, and in `students_tasks.md` BOTH the «אחראים» lines and the index table, so the seed, the docs and the database agree. Five things about it are load-bearing:
   · **`STUDENT_IDS` is frozen, never re-derived.** The ids are already the live database's truth and `students.id` is referenced by assignments, outreach, feedback and tasks; re-shuffling them renames every row and quietly moves one person's history onto another. **id 4 (איתי בן יהודה, left in September) is retired and never reused.**
   · **The spacing rule is calendar days, not slot counts.** `MIN_BUILD_DAYS = 21`, measured on the dates **parsed out of `schedule.md`** — the evenings are not evenly spaced (#03→#04 and #15→#16 are a fortnight apart). 21 is the app's own topic deadline: at the old 14-day spacing a pair's next topic was due a week before their current evening happened, so they built one Mishmar out of the last week of another. Nothing above 21 has a solution for eight trainees.
   · **Human facts are declared, not patched in afterwards** — `AWAY` (a trainee who cannot take an evening) and `TOGETHER` (two who must share exactly one). The assertions re-check every rule on the result, so a constraint that breaks one fails the run.
   · **`PREFERRED` is the draw's preference, not a constraint**: the pairing the trainees were last told, so the evenings that can stay, stay. It is frozen in the script rather than read back out of `schedule.md`, or a second run would read its own output and could drift.
-  · **Cancelled and fixed evenings (2.11.2026: no Mishmar on 5.11 or 26.11).** `CANCELLED` maps an
+  · **Cancelled and fixed evenings (2.11.2026: no Mishmar on 5.11 or 26.11; 11.12.2026: none on
+  10.12 either — #13 is `CANCELLED` with no target, and since then EVERY pair is `FIXED`, so
+  the search only checks the rules: #12 and before happened, #14–#21 are the pairs the trainees
+  were told. `TOGETHER` is lifted — אלה + זואה shared #13 — rather than met by moving anyone.
+  Proven on eight live-shaped copies: untouched, or already closed by the app's closer, the
+  nightly twin or both — twice, only #13 and its rows go, 32 seats, four each; a task in
+  progress, one finished on the day itself, work reopened after the close, or a saved scan —
+  stopped, nothing changed).** `CANCELLED` maps an
   evening to its date and to the evening its work moves to (#08 → #10: אלה + כליל had started it,
   and #10 is theirs now; #11 → nowhere). Its row stays in `schedule.md` marked «בוטל» — the other
   numbers never move — and the generator drops its section from `students_tasks.md`, or a fresh
   seed would recreate it and `roster_drift` would see an evening the database no longer has. The
   migration first **refuses** (a `DO` block that raises) if a cancelled evening holds slots, a
-  budget, logistics, feedback or a task someone moved off «TO DO»; otherwise it copies #08's topic
+  budget, logistics, feedback, a task someone moved off «TO DO» — but not one the past-evening
+  closer marked DONE: a DONE row stamped from Israel's midnight after the evening is the closer's,
+  ignored — or, for an evening with no target (#11, #13), a saved speaker search, which would
+  cascade away with it; otherwise it copies #08's topic
   to #10 when #10 has none, moves #08's speaker searches and outreach rows to #10, and deletes the
   two rows guarded by their dates (template tasks and assignments cascade). `FIXED` pins the pairs
   that are no longer the search's to change — the evenings that happened, the one being built, and
@@ -85,6 +104,13 @@ paths:
 - **The evening timeline is derived, never hand-typed.** `lessons.start_time` is computed by `recompute_lesson_times()` from **`mishmarim.start_time`** (schema 9; `EVENING_START` = 20:00 is only the default) plus cumulative `duration_minutes` (breaks are ordinary rows with `is_break`); every duration edit reflows the whole evening, so slots cannot overlap. **`first_start` defaults to `None`, meaning «this Mishmar's own hour»** — that is the entire start-time feature: all six callers that reflow the clock work from the right hour without knowing the column exists. `mishmar_start(mid)` is the single reader (labels, toasts, the invitation skill); `set_mishmar_start_time(mid, "HH:MM")` is the single writer, validates the stamp and **refuses** rather than silently falling back to 20:00, and is reachable **only from the instructor's dashboard** — the whole clock of an evening hangs on it, so it is not a field a pair nudges from inside their own workfile. `create_default_timeline()` builds the real skeleton — three 75-minute lessons, 30/30/15-minute breaks, an hour of חבורות — with titles/roles/formats EMPTY by design, and both topic-close paths (form and chat tool) call it when the evening is empty.
 - **Candidate speakers** (`lesson_speakers`): `add_lesson_speaker()` also teaches the shared index the person exists (manual source, phone as contact, title auto-split); candidate statuses route through `record_outreach()`; `close_lesson_speaker()` implements «סגרתי את X» — X becomes `lessons.speaker_name` with one ✅ row, the other candidates are deleted, the journal logs the close. **It closes the row that was clicked** (`candidate_id`, passed by both of the app's buttons; candidates ordered by id): by name it matched «תמר» inside «תמר כהן» and closed whoever was listed first. **Phones live only in `lesson_speakers.phone` and `speakers.contact` — never in chat context or the generator digest.**
 - The status ladder merged in v2: `⏳ ממתין לתשובה` folded into `📩 נשלחה פנייה` — constants AND idempotent UPDATEs in the schema file; do not reintroduce it.
+- **Schema 10: one Google address, one row.** `students.email` is normalised (`lower(btrim)`) by the
+  schema file, held so by the CHECK `students_email_normalised`, and unique by the partial index
+  `students_email_unique` (NULLs free). The schema run raises — naming only row ids — if two rows
+  already share an address, rather than guessing which keeps it. `dm.set_student_email` writes
+  lower-case, and the Streamlit «🔗 שיוך חשבונות» form says so when the database refuses a taken
+  address; v2's `v2_link_account` (the instructor, on the site at `#/accounts`) is its twin and answers
+  `taken` / `self` / `invalid_email` / `not_found` by name. `REQUIRED_SCHEMA_VERSION = 10`.
 - **The schema is versioned, and the app checks it.** `supabase_schema.sql` stamps `app_meta.schema_version`; `data_manager.REQUIRED_SCHEMA_VERSION` is what the code expects; `storage_ready()` returns `schema_stale` and `main()` shows a banner naming both numbers. **Bump `REQUIRED_SCHEMA_VERSION` in the same commit as any `ALTER`/`CREATE TABLE`** — without it a database one version behind looks healthy and then throws a redacted `APIError` deep inside a screen. That is exactly how a missing `logistics_items` blanked the entire workfile: the panel raised inside the right column, so the tasks column and the reset button never rendered either.
 - **A missing relation degrades; everything else stays loud.** `_missing_relation(exc)` recognises only PGRST205/204/106 and "does not exist"; `get_logistics` and `get_searches_for` return empty on it and re-raise anything else. In `app.py` the three evening panels are wrapped in `_safe()` so one broken panel can never blank a column.
 - **Logistics** (`logistics_items`): the refreshments list and the חבורות room allocation are the same shape — label, optional detail, done — so they share one table and `kind` (`כיבוד`/`חלל`/`אחר`) separates them. The invitation lives on `mishmarim.invitation_text`/`invitation_url`: there is exactly one per evening.

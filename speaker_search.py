@@ -48,7 +48,7 @@ import data_manager as dm
 # --------------------------------------------------------------------------
 # Rate-limit policy
 #
-# Real volume for a whole season is small: 19 Mishmarim x ~3 speakers x ~3
+# Real volume for a whole season is small: 18 Mishmarim x ~3 speakers x ~3
 # queries is roughly 300-600 searches spread over five months. The problem is
 # never the total — it is the BURST. A pair sitting down for one evening fires
 # 25 queries in three minutes, and that is exactly what trips DuckDuckGo's

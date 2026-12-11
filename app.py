@@ -911,7 +911,7 @@ def _needs_attention(mishmarim: list[dict], upcoming: list[dict],
 
 def show_admin_dashboard() -> None:
     st.title("לוח הבקרה")
-    st.caption('כל 19 המשמרים · שנה ב׳ תשפ״ז · מבט מדריך')
+    st.caption('כל 18 המשמרים · שנה ב׳ תשפ״ז · מבט מדריך')
     _dashboard_body()
 
 
@@ -1314,12 +1314,34 @@ def _save_emails_clicked(current: dict[int, str]) -> None:
     """on_click of «שמור שיוכים»: the writes land before the fragment run that
     follows the submit, which already shows them. Only an address that changed
     is written — the form wrote all eight rows on every save (eight round-trips
-    for one new address, measured 1.3 s of the 1.9 s save on the harness)."""
-    n = 0
-    for sid, old in current.items():
-        new = (st.session_state.get(f"em-{sid}", "") or "").strip()
-        if new != old:
-            dm.set_student_email(sid, new); n += 1
+    for one new address, measured 1.3 s of the 1.9 s save on the harness).
+
+    Two passes, because schema 10 keeps an address on one row: an address
+    moved from row A to row B is first cleared from A (and any row emptied),
+    then the addresses are written — in form order, B's write would meet A's
+    old address still on A and be refused."""
+    old_of = {sid: (old or "").strip().lower() for sid, old in current.items()}
+    new_of = {sid: (st.session_state.get(f"em-{sid}", "") or "").strip().lower()
+              for sid in current}
+    changed = [sid for sid in current if new_of[sid] != old_of[sid]]
+    wanted = {new_of[sid] for sid in changed if new_of[sid]}
+    n, refused = 0, 0
+    for sid in changed:                           # pass 1: free what moves or empties
+        if old_of[sid] and (not new_of[sid] or old_of[sid] in wanted):
+            try:
+                dm.set_student_email(sid, None)
+                if not new_of[sid]:
+                    n += 1
+            except Exception:                     # noqa: BLE001 — shown below as a toast
+                refused += 1
+    for sid in changed:                           # pass 2: write the addresses
+        if new_of[sid]:
+            try:
+                dm.set_student_email(sid, new_of[sid]); n += 1
+            except Exception:                     # noqa: BLE001 — schema 10's unique index
+                refused += 1
+    if refused:
+        st.toast("כתובת שכבר משויכת לשורה אחרת לא נשמרה — כל כתובת שייכת לאדם אחד")
     st.toast("אין שינוי לשמור" if not n
              else "נשמר שיוך אחד" if n == 1 else f"נשמרו {n} שיוכים")
 
