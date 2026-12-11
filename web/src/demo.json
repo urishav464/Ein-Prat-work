@@ -3,7 +3,8 @@
   "id": 2,
   "name": "חניך/ה לדוגמה"
  },
- "as_of": "2026-11-09",
+ "v2": 1,
+ "as_of": "2026-12-11",
  "tasks": [
   {
    "id": 39,
@@ -62,7 +63,7 @@
    "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
   },
   {
-   "id": 167,
+   "id": 159,
    "status": "DONE",
    "category": "מרצים",
    "due_date": "2026-10-01",
@@ -70,7 +71,7 @@
    "task_description": "סגירת מרצה — שיעור 1"
   },
   {
-   "id": 168,
+   "id": 160,
    "status": "DONE",
    "category": "תוכן",
    "due_date": "2026-10-08",
@@ -78,7 +79,7 @@
    "task_description": "דף מקורות — שיעור 1"
   },
   {
-   "id": 169,
+   "id": 161,
    "status": "DONE",
    "category": "מרצים",
    "due_date": "2026-10-01",
@@ -86,7 +87,7 @@
    "task_description": "סגירת מרצה — שיעור 2"
   },
   {
-   "id": 170,
+   "id": 162,
    "status": "DONE",
    "category": "תוכן",
    "due_date": "2026-10-08",
@@ -94,7 +95,7 @@
    "task_description": "דף מקורות — שיעור 2"
   },
   {
-   "id": 171,
+   "id": 163,
    "status": "DONE",
    "category": "מרצים",
    "due_date": "2026-10-01",
@@ -102,7 +103,7 @@
    "task_description": "סגירת מרצה — שיעור 3"
   },
   {
-   "id": 172,
+   "id": 164,
    "status": "DONE",
    "category": "תוכן",
    "due_date": "2026-10-08",
@@ -110,7 +111,7 @@
    "task_description": "דף מקורות — שיעור 3"
   },
   {
-   "id": 173,
+   "id": 165,
    "status": "DONE",
    "category": "תוכן",
    "due_date": "2026-10-08",
@@ -118,7 +119,7 @@
    "task_description": "מי מעביר את התוכן — חבורות"
   },
   {
-   "id": 174,
+   "id": 166,
    "status": "DONE",
    "category": "תוכן",
    "due_date": "2026-10-08",
@@ -126,7 +127,7 @@
    "task_description": "דפי מקורות למעבירי החבורות"
   },
   {
-   "id": 175,
+   "id": 167,
    "status": "DONE",
    "category": "לוגיסטיקה",
    "due_date": "2026-10-15",
@@ -135,7 +136,7 @@
   },
   {
    "id": 70,
-   "status": "TO DO",
+   "status": "DONE",
    "category": "נושא",
    "due_date": "2026-10-29",
    "mishmar_id": 10,
@@ -143,7 +144,7 @@
   },
   {
    "id": 71,
-   "status": "TO DO",
+   "status": "DONE",
    "category": "קישוט",
    "due_date": "2026-11-12",
    "mishmar_id": 10,
@@ -151,7 +152,7 @@
   },
   {
    "id": 72,
-   "status": "TO DO",
+   "status": "DONE",
    "category": "הזמנה",
    "due_date": "2026-11-12",
    "mishmar_id": 10,
@@ -159,7 +160,7 @@
   },
   {
    "id": 73,
-   "status": "TO DO",
+   "status": "DONE",
    "category": "כיבוד",
    "due_date": "2026-11-12",
    "mishmar_id": 10,
@@ -167,7 +168,7 @@
   },
   {
    "id": 74,
-   "status": "TO DO",
+   "status": "DONE",
    "category": "הזמנה",
    "due_date": "2026-11-12",
    "mishmar_id": 10,
@@ -175,7 +176,7 @@
   },
   {
    "id": 75,
-   "status": "TO DO",
+   "status": "DONE",
    "category": null,
    "due_date": null,
    "mishmar_id": 10,
@@ -183,7 +184,7 @@
   },
   {
    "id": 76,
-   "status": "TO DO",
+   "status": "DONE",
    "category": "אחרי",
    "due_date": "2026-11-26",
    "mishmar_id": 10,
@@ -198,71 +199,7 @@
    "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
   },
   {
-   "id": 86,
-   "status": "TO DO",
-   "category": "נושא",
-   "due_date": "2026-11-19",
-   "mishmar_id": 13,
-   "task_description": "סגירת נושא"
-  },
-  {
-   "id": 87,
-   "status": "TO DO",
-   "category": "קישוט",
-   "due_date": "2026-12-03",
-   "mishmar_id": 13,
-   "task_description": "תכנון קישוט וחלוקת משימות"
-  },
-  {
-   "id": 88,
-   "status": "TO DO",
-   "category": "הזמנה",
-   "due_date": "2026-12-03",
-   "mishmar_id": 13,
-   "task_description": "עיצוב הזמנה (קנבה)"
-  },
-  {
-   "id": 89,
-   "status": "TO DO",
-   "category": "כיבוד",
-   "due_date": "2026-12-03",
-   "mishmar_id": 13,
-   "task_description": "רשימת קניות"
-  },
-  {
-   "id": 90,
-   "status": "TO DO",
-   "category": "הזמנה",
-   "due_date": "2026-12-03",
-   "mishmar_id": 13,
-   "task_description": "הדפסה/רכישה"
-  },
-  {
-   "id": 91,
-   "status": "TO DO",
-   "category": null,
-   "due_date": null,
-   "mishmar_id": 13,
-   "task_description": "סידור הבית מדרש"
-  },
-  {
-   "id": 92,
-   "status": "TO DO",
-   "category": "אחרי",
-   "due_date": "2026-12-17",
-   "mishmar_id": 13,
-   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
-  },
-  {
-   "id": 93,
-   "status": "TO DO",
-   "category": "אחרי",
-   "due_date": "2026-12-17",
-   "mishmar_id": 13,
-   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
-  },
-  {
-   "id": 110,
+   "id": 102,
    "status": "TO DO",
    "category": "נושא",
    "due_date": "2026-12-17",
@@ -270,7 +207,7 @@
    "task_description": "סגירת נושא"
   },
   {
-   "id": 111,
+   "id": 103,
    "status": "TO DO",
    "category": "קישוט",
    "due_date": "2026-12-31",
@@ -278,7 +215,7 @@
    "task_description": "תכנון קישוט וחלוקת משימות"
   },
   {
-   "id": 112,
+   "id": 104,
    "status": "TO DO",
    "category": "הזמנה",
    "due_date": "2026-12-31",
@@ -286,7 +223,7 @@
    "task_description": "עיצוב הזמנה (קנבה)"
   },
   {
-   "id": 113,
+   "id": 105,
    "status": "TO DO",
    "category": "כיבוד",
    "due_date": "2026-12-31",
@@ -294,7 +231,7 @@
    "task_description": "רשימת קניות"
   },
   {
-   "id": 114,
+   "id": 106,
    "status": "TO DO",
    "category": "הזמנה",
    "due_date": "2026-12-31",
@@ -302,7 +239,7 @@
    "task_description": "הדפסה/רכישה"
   },
   {
-   "id": 115,
+   "id": 107,
    "status": "TO DO",
    "category": null,
    "due_date": null,
@@ -310,7 +247,7 @@
    "task_description": "סידור הבית מדרש"
   },
   {
-   "id": 116,
+   "id": 108,
    "status": "TO DO",
    "category": "אחרי",
    "due_date": "2027-01-14",
@@ -318,7 +255,7 @@
    "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
   },
   {
-   "id": 117,
+   "id": 109,
    "status": "TO DO",
    "category": "אחרי",
    "due_date": "2027-01-14",
@@ -326,7 +263,7 @@
    "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
   },
   {
-   "id": 142,
+   "id": 134,
    "status": "TO DO",
    "category": "נושא",
    "due_date": "2027-01-14",
@@ -334,7 +271,7 @@
    "task_description": "סגירת נושא"
   },
   {
-   "id": 143,
+   "id": 135,
    "status": "TO DO",
    "category": "קישוט",
    "due_date": "2027-01-28",
@@ -342,7 +279,7 @@
    "task_description": "תכנון קישוט וחלוקת משימות"
   },
   {
-   "id": 144,
+   "id": 136,
    "status": "TO DO",
    "category": "הזמנה",
    "due_date": "2027-01-28",
@@ -350,7 +287,7 @@
    "task_description": "עיצוב הזמנה (קנבה)"
   },
   {
-   "id": 145,
+   "id": 137,
    "status": "TO DO",
    "category": "כיבוד",
    "due_date": "2027-01-28",
@@ -358,7 +295,7 @@
    "task_description": "רשימת קניות"
   },
   {
-   "id": 146,
+   "id": 138,
    "status": "TO DO",
    "category": "הזמנה",
    "due_date": "2027-01-28",
@@ -366,7 +303,7 @@
    "task_description": "הדפסה/רכישה"
   },
   {
-   "id": 147,
+   "id": 139,
    "status": "TO DO",
    "category": null,
    "due_date": null,
@@ -374,7 +311,7 @@
    "task_description": "סידור הבית מדרש"
   },
   {
-   "id": 148,
+   "id": 140,
    "status": "TO DO",
    "category": "אחרי",
    "due_date": "2027-02-11",
@@ -382,7 +319,7 @@
    "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
   },
   {
-   "id": 149,
+   "id": 141,
    "status": "TO DO",
    "category": "אחרי",
    "due_date": "2027-02-11",
@@ -417,23 +354,11 @@
    "is_staff_built": false
   },
   {
-   "id": 13,
-   "topic": null,
-   "owners": [
-    "חניך/ה לדוגמה",
-    "שותף/ה 3"
-   ],
-   "hebrew_date": "ל׳ כסלו תשפ״ז",
-   "mishmar_type": "חיצוני",
-   "gregorian_date": "10.12.2026",
-   "is_staff_built": false
-  },
-  {
    "id": 16,
    "topic": null,
    "owners": [
     "חניך/ה לדוגמה",
-    "שותף/ה 4"
+    "שותף/ה 3"
    ],
    "hebrew_date": "כ״ח טבת תשפ״ז",
    "mishmar_type": "פנימי",
@@ -445,7 +370,7 @@
    "topic": null,
    "owners": [
     "חניך/ה לדוגמה",
-    "שותף/ה 5"
+    "שותף/ה 4"
    ],
    "hebrew_date": "כ״ז שבט תשפ״ז",
    "mishmar_type": "פנימי",

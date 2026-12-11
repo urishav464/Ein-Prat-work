@@ -38,33 +38,43 @@ function complete(wf: Workfile): Workfile {
   };
 }
 
-// One fetch per evening opened. The demo has one evening bundled (#05).
-function useWorkfile(mid: number): [WfLoad, (fn: (wf: Workfile) => Workfile) => void] {
+// One fetch per evening opened, and a quiet one again on coming back to the
+// tab (refetch). The demo has one evening bundled (#05).
+function useWorkfile(mid: number): [WfLoad, (fn: (wf: Workfile) => Workfile) => void, () => Promise<void>] {
   const [load, setLoad] = useState<WfLoad>({ kind: "loading" });
+  const asked = useRef(0);
+  const fetchWf = async (quiet: boolean) => {
+    if (demoMode || !supabase) return;
+    const n = ++asked.current;
+    if (!quiet) setLoad({ kind: "loading" });
+    const { data, error } = await supabase.rpc("v2_workfile", { p_mishmar_id: mid });
+    if (n !== asked.current) return;                    // a later read, or another evening, came since
+    if (error) {
+      if (!quiet) setLoad({ kind: "error", message: error.message });
+      return;                                           // a failed quiet read keeps the screen as it is
+    }
+    const status = (data as { status?: string } | null)?.status;
+    if (status === "ok") return setLoad({ kind: "ok", wf: complete(data as Workfile) });
+    setLoad(status === "not_found" ? { kind: "missing" } : { kind: "forbidden" });
+  };
   useEffect(() => {
-    let alive = true;
     if (demoMode || !supabase) {
       const wf = complete(demoWorkfile as unknown as Workfile);
       setLoad(wf.mishmar.id === mid ? { kind: "ok", wf } : { kind: "missing" });
       return;
     }
-    setLoad({ kind: "loading" });
-    supabase.rpc("v2_workfile", { p_mishmar_id: mid }).then(({ data, error }) => {
-      if (!alive) return;
-      if (error) return setLoad({ kind: "error", message: error.message });
-      const status = (data as { status?: string } | null)?.status;
-      if (status === "ok") return setLoad({ kind: "ok", wf: complete(data as Workfile) });
-      setLoad(status === "not_found" ? { kind: "missing" } : { kind: "forbidden" });
-    });
-    return () => { alive = false; };
+    void fetchWf(false);
+    return () => { asked.current++; };
   }, [mid]);
-  const update = (fn: (wf: Workfile) => Workfile) =>
+  const update = (fn: (wf: Workfile) => Workfile) => {
+    asked.current++;                                    // a quiet read on its way is older than this change
     setLoad((l) => (l.kind === "ok" ? { kind: "ok", wf: fn(l.wf) } : l));
-  return [load, update];
+  };
+  return [load, update, () => fetchWf(true)];
 }
 
 export default function WorkfileScreen({ mid, preview }: { mid: number; preview?: Preview }) {
-  const [load, update] = useWorkfile(mid);
+  const [load, update, refetch] = useWorkfile(mid);
   if (load.kind === "loading") return <Centered><p className="text-muted">טוען…</p></Centered>;
   if (load.kind !== "ok") {
     const text = load.kind === "missing" ? (demoMode ? "בהדגמה יש תיק משמר מלא רק למשמר #05." : "המשמר הזה לא נמצא.")
@@ -79,11 +89,11 @@ export default function WorkfileScreen({ mid, preview }: { mid: number; preview?
       </Centered>
     );
   }
-  return <WorkfileBody wf={load.wf} update={update} preview={preview} />;
+  return <WorkfileBody wf={load.wf} update={update} refetch={refetch} preview={preview} />;
 }
 
-function WorkfileBody({ wf, update, preview }: {
-  wf: Workfile; update: (fn: (wf: Workfile) => Workfile) => void; preview?: Preview;
+function WorkfileBody({ wf, update, refetch, preview }: {
+  wf: Workfile; update: (fn: (wf: Workfile) => Workfile) => void; refetch: () => Promise<void>; preview?: Preview;
 }) {
   const [tab, setTab] = useState<Tab>("tasks");
   const [focus, setFocus] = useState<number | null>(null);
@@ -104,7 +114,10 @@ function WorkfileBody({ wf, update, preview }: {
   }, [tab, focus]);
 
   const m = wf.mishmar;
-  const readOnly = wf.viewer === "instructor";
+  // the instructor works on an evening as a pair does (saved in their name);
+  // only a trainee's screen as they see it, opened from that preview, is
+  // view-only — a ✓ there is not saved, as on that home
+  const readOnly = preview !== undefined;
   const today = useMemo(() => (demoMode ? parseDate(wf.as_of) ?? localToday() : localToday()), [wf.as_of]);
   const prog = useMemo(() => progress(m, wf.tasks), [m, wf.tasks]);
   const slots = useMemo(() => wf.lessons.filter((l) => !l.is_break), [wf.lessons]);
@@ -112,6 +125,20 @@ function WorkfileBody({ wf, update, preview }: {
   // ---- writes: the screen changes first for ✓ (as on the home); an add or
   // an edit waits for the database's answer, which carries the derived fields
   const queue = useRef(new Map<number, Promise<void>>());
+  // back to the tab: read the evening again, so what the partner or the
+  // instructor changed meanwhile shows — after any ✓ on its way, and never
+  // over a change to the structure still waiting for its answer
+  const busyNow = useRef(false);
+  busyNow.current = busy;
+  useEffect(() => {
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible" || busyNow.current) return;
+      await Promise.all([...queue.current.values()]);
+      if (!busyNow.current) await refetch();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   const setTasks = (fn: (ts: Task[]) => Task[]) => update((w) => ({ ...w, tasks: fn(w.tasks) }));
   const setStatus = (id: number, status: Status, onlyIf?: Status) =>
     setTasks((ts) => ts.map((x) => (x.id === id && (onlyIf === undefined || x.status === onlyIf) ? { ...x, status } : x)));
@@ -293,9 +320,9 @@ function WorkfileBody({ wf, update, preview }: {
   return (
     <Shell name={wf.viewer} alert={alert} notice={notice} preview={preview}>
       <a href="#/" className="text-sm font-bold text-navy underline underline-offset-2">→ למסך הבית</a>
-      {readOnly && !preview && (
+      {wf.viewer === "instructor" && !preview && (
         <p className="mt-3 rounded-xl bg-navy-soft px-4 py-2 text-sm text-navy" role="note">
-          מצב מדריך — צפייה בלבד. השינויים נעשים על ידי הזוג.
+          מצב מדריך — השינויים נשמרים בשמך.
         </p>
       )}
       <IdentityCard wf={wf} prog={prog} today={today} edit={editor} />

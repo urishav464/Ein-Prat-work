@@ -23,9 +23,16 @@ and checks, at 390px and 1500px:
         <details> per Mishmar in date order, phases inside, the hero's own late
         task kept out; not_linked / wrong_provider / error screens, not_linked
         with a working link to the demo; «התנתקות» → back to the sign-in
-        screen; the instructor → the trainees to choose from, ONE
-        rpc/v2_home_as for the one picked, that trainee's home under the
-        instructor's note, a ✓ redrawn with NO save sent, and back to the list
+        screen; the instructor → every evening (a door to each workfile) and
+        «🔗 שיוך חשבונות», the trainees to choose from, ONE rpc/v2_home_as for
+        the one picked, that trainee's home under the instructor's note, a ✓
+        redrawn with NO save sent, a workfile opened from there view-only, and
+        back to the list; the instructor's own workfile editable, a ✓ saved;
+        the accounts screen (#/accounts): a pending sign-in linked, a taken
+        address refused and said, an unlink asked first, the instructor's own
+        row not editable; an older database (v2 below the build's, or a
+        missing door) → «run v2.sql again», never a broken screen; coming back
+        to the tab reads the home and the workfile again
 
 Every build is served under a sub-path — /mishmar/, as GitHub Pages serves it
 (--under to change) — so every link, icon and the manifest must be relative to pass. Three more builds check the settings as a
@@ -51,7 +58,19 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 WEB = Path(__file__).resolve().parent
-CHROME = os.environ.get("MISHMAR_CHROME", "/opt/pw-browsers/chromium-1194/chrome-linux/chrome")
+def _find_chrome() -> str:
+    """The pre-installed Chromium, whatever its build number this container has
+    (chromium-1194/chrome-linux in one, chromium-1243/chrome-linux64 in the next)."""
+    import glob
+    found = sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome"),
+                   key=lambda p: int(re.search(r"chromium-(\d+)", p).group(1)))
+    return found[-1] if found else "/opt/pw-browsers/chromium/chrome-linux/chrome"
+
+
+CHROME = os.environ.get("MISHMAR_CHROME") or _find_chrome()
+# the v2.sql version this build expects (web/src/version.ts) — a mocked home
+# carries it unless a check plants an older one
+EXPECTED_V2 = int(re.search(r"EXPECTED_V2 = (\d+)", (WEB / "src/version.ts").read_text(encoding="utf-8")).group(1))
 MOCK = "https://mock-project.supabase.invalid"
 ANON = "sb_publishable_mock_key_for_tests"
 WIDTHS = (390, 1500)
@@ -229,8 +248,12 @@ class MockSupabase:
         if u.path == "/auth/v1/authorize":
             return route.fulfill(status=200, content_type="text/html", body="<p>mock Google</p>")
         if u.path == "/rest/v1/rpc/v2_my_home":
+            home = self.rpc_body
+            # the database this build expects, unless a check says otherwise
+            if isinstance(home, dict) and home.get("status") in ("ok", "instructor") and "v2" not in home:
+                home = {**home, "v2": EXPECTED_V2}
             return route.fulfill(status=self.rpc_status, content_type="application/json",
-                                 body=json.dumps(self.rpc_body, ensure_ascii=False))
+                                 body=json.dumps(home, ensure_ascii=False))
         if u.path == "/rest/v1/rpc/v2_home_as":
             return route.fulfill(status=200, content_type="application/json",
                                  body=json.dumps(self.as_body, ensure_ascii=False))
@@ -400,7 +423,9 @@ def check_auth(browser, base: str, shots: Path, checks: dict, facts: dict) -> No
                      and t["task_description"].replace("*", "").replace("`", "").strip() == desc), None)
         saves = [c for c in mock.calls if c["path"] == "/rest/v1/rpc/v2_set_task_status"]
         page.locator("summary", has_text="הושלמו").click()          # the done list starts folded
-        page.get_by_role("button", name=f"החזר לתהליך: {desc}", exact=True).first.click()
+        # that very task: a past evening may have a done task of the same name
+        page.locator(f"[data-task='{task['id'] if task else -1}']") \
+            .get_by_role("button", name=f"החזר לתהליך: {desc}", exact=True).click()
         page.wait_for_timeout(600)
         undo = [c for c in mock.calls if c["path"] == "/rest/v1/rpc/v2_set_task_status"][len(saves):]
         facts[f"signedin@{w}"] = {**f, "rpc_calls": len(rpc), "tick": tick,
@@ -492,6 +517,11 @@ def check_auth(browser, base: str, shots: Path, checks: dict, facts: dict) -> No
             # the instructor signs in first and lands here (their row is not a
             # 'student'): the screen must hand them the demo, not read as a fault
             page.screenshot(path=str(shots / "v2-not-linked-390.png"), full_page=True)
+            said = page.locator("main").inner_text()
+            facts["not_linked"] = said
+            checks["auth: not_linked asks the instructor to link it, and names the SQL line for the instructor's own"] = \
+                "בקשו מהמדריך לשייך את הכתובת" in said and "לוח הבקרה" not in said \
+                and "select v2_private.set_instructor_email('someone@example.org');" in said
             link = page.get_by_role("link", name="למסך החניך במצב הדגמה")
             try:
                 href = link.get_attribute("href", timeout=3000)
@@ -504,19 +534,28 @@ def check_auth(browser, base: str, shots: Path, checks: dict, facts: dict) -> No
             checks["auth: not_linked → the instructor's way to the demo"] = href == "?demo" and landed
         ctx.close()
 
-    # the instructor: the trainees to choose from, then one trainee's home as
-    # that trainee will see it — read-only: a ✓ there changes the screen only
+    # the instructor: every evening (each a door to its workfile), the way to
+    # the accounts, the trainees to choose from, then one trainee's home as
+    # that trainee will see it — read-only: a ✓ there changes the screen only,
+    # and a workfile opened from there is view-only too
     trainee = demo["me"]["name"]
+    evenings = json.loads(json.dumps(demo["mishmarim"]))
     roster = {"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"},
-              "trainees": [{"id": 1, "name": "חניך/ה א"}, {"id": 2, "name": trainee}]}
+              "trainees": [{"id": 1, "name": "חניך/ה א"}, {"id": 2, "name": trainee}], "mishmarim": evenings}
+    wf = workfile_fixture()
     for w in WIDTHS:
-        mock = MockSupabase(rpc_body=roster, as_body=demo)
+        mock = MockSupabase(rpc_body=roster, as_body=demo, wf_body=wf)
         ctx, page, errors = auth_page(browser, base, mock, w, signed_in=True)
         k = f"instructor@{w}: "
         f: dict = {}
         try:
             page.get_by_role("heading", name="החניכים").wait_for(timeout=5000)
             f["names"] = page.locator("main button").all_inner_texts()
+            for d in page.locator("main details").all():          # the past evenings start folded
+                d.locator("summary").click()
+            f["evenings"] = sorted(int(h.split("/")[-1]) for h in page.locator("main a[href^='#/m/']")
+                                   .evaluate_all("els => els.map(e => e.getAttribute('href'))"))
+            f["accounts"] = page.get_by_role("link", name="🔗 שיוך חשבונות").get_attribute("href")
             page.screenshot(path=str(shots / f"v2-instructor-{w}.png"), full_page=True)
             page.get_by_role("button", name=trainee).click()
             page.get_by_text("מצב מדריך").first.wait_for(timeout=5000)
@@ -527,6 +566,15 @@ def check_auth(browser, base: str, shots: Path, checks: dict, facts: dict) -> No
             f["tick"] = page.evaluate(TICK)
             page.wait_for_timeout(600)                     # a save, if one were sent, shows by now
             f["saves"] = mock.count("/rest/v1/rpc/v2_set_task_status")
+            # a workfile from the trainee's home: their view, nothing to write with
+            page.locator(f"a[href='#/m/{wf['mishmar']['id']}']").first.click()
+            page.get_by_role("heading", name=re.compile(rf"משמר #{wf['mishmar']['id']:02d}")).wait_for(timeout=5000)
+            f["preview_wf"] = page.evaluate("""() => ({
+              add: !!document.querySelector('#new-task'),
+              edits: document.querySelectorAll('button[aria-label^="עריכה"], button[aria-label^="מחיקה"]').length,
+              live: [...document.querySelectorAll('button[aria-label^="סמן שבוצע"]')].filter(b => !b.disabled).length,
+              note: document.body.innerText.includes('רואה את האתר'),
+            })""")
             page.get_by_role("button", name="לרשימת החניכים").click()
             page.get_by_role("heading", name="החניכים").wait_for(timeout=5000)
             f["back"] = page.get_by_role("button", name=trainee).is_visible()
@@ -534,12 +582,276 @@ def check_auth(browser, base: str, shots: Path, checks: dict, facts: dict) -> No
             f["failed_at"] = str(e).splitlines()[0]
         facts[f"instructor@{w}"] = {k2: v for k2, v in f.items() if k2 != "tick"}
         checks[k + "the trainees to choose from"] = f.get("names") == ["חניך/ה א", trainee]
+        checks[k + "every evening, a door to its workfile; «🔗 שיוך חשבונות» → #/accounts"] = \
+            f.get("evenings") == sorted(m["id"] for m in evenings) and f.get("accounts") == "#/accounts"
         checks[k + "one v2_home_as, for that trainee"] = f.get("asked") == [{"p_student_id": 2}]
         checks[k + "that trainee's own home, under the instructor's note"] = f.get("h1") == f"שלום, {trainee}"
         checks[k + "✓ redrawn, nothing saved"] = bool(f.get("tick")) and f["tick"]["gone"] and f.get("saves") == 0
+        checks[k + "a workfile from that home is view-only, under the same note"] = f.get("preview_wf") == \
+            {"add": False, "edits": 0, "live": 0, "note": True}
         checks[k + "back to the list"] = f.get("back") is True
         checks[k + "no sideways scroll, no page errors"] = f.get("overflowX", 1) <= 0 and not errors
         ctx.close()
+
+    check_accounts(browser, base, shots, checks, facts)
+    check_stale(browser, base, shots, checks, facts, demo)
+
+
+class AccountsMock(MockSupabase):
+    """The instructor's home plus the two accounts doors, answering as v2.sql
+    does: the whole list after every change; «taken» for an address on another
+    row, «self» for the instructor's own row."""
+
+    def __init__(self, roster: dict):
+        super().__init__(rpc_body=roster)
+        self.people = [
+            {"id": 100, "name": "מדריך/ה לדוגמה", "role": "instructor", "email": "guide@example.org",
+             "last_sign_in": "2026-12-10T08:00:00+00:00", "me": True},
+            {"id": 1, "name": "חניך/ה א", "role": "student", "email": "a@example.org",
+             "last_sign_in": "2026-11-02T18:30:00+00:00", "me": False},
+            {"id": 2, "name": "חניך/ה ב", "role": "student", "email": None, "last_sign_in": None, "me": False},
+        ]
+        self.pending = [{"email": "b.new@example.org", "last_sign_in": "2026-12-09T19:00:00+00:00"}]
+
+    def answer(self) -> dict:
+        return {"status": "ok", "people": self.people, "pending": self.pending}
+
+    def __call__(self, route, request):
+        u = urlparse(request.url)
+        if u.path not in ("/rest/v1/rpc/v2_accounts", "/rest/v1/rpc/v2_link_account"):
+            return super().__call__(route, request)
+        b = json.loads(request.post_data or "{}") or {}
+        self.calls.append({"path": u.path, "body": b, "auth": request.headers.get("authorization")})
+        out = self.answer()
+        if u.path.endswith("v2_link_account"):
+            em = (b.get("p_email") or "").strip().lower() or None
+            row = next((p for p in self.people if p["id"] == b.get("p_student_id")), None)
+            if row is None:
+                out = {"status": "not_found"}
+            elif row["me"]:
+                out = {"status": "self"}
+            elif em and any(p["email"] == em and p["id"] != row["id"] for p in self.people):
+                out = {"status": "taken"}
+            else:
+                row["email"] = em
+                seen = next((x for x in self.pending if x["email"] == em), None)
+                row["last_sign_in"] = seen["last_sign_in"] if seen else None
+                self.pending = [x for x in self.pending if x["email"] != em]
+                out = self.answer()
+        return route.fulfill(status=200, content_type="application/json", body=json.dumps(out, ensure_ascii=False))
+
+    def sent(self) -> list:
+        return [c["body"] for c in self.calls if c["path"] == "/rest/v1/rpc/v2_link_account"]
+
+
+class Holding:
+    """Wraps a mock. A read on one of `paths` is held — answered only at
+    `release()`, with what it would have said when it was asked (`snapshot`,
+    for a mock whose state a change moves on) — so a check can tap something
+    while an older read is still on its way. A path in `fail` answers 500."""
+
+    def __init__(self, mock, snapshot: dict | None = None):
+        self.mock, self.snapshot = mock, snapshot or {}
+        self.paths: set[str] = set()
+        self.fail: set[str] = set()
+        self.held: list = []
+
+    def __getattr__(self, name):
+        return getattr(self.mock, name)
+
+    def __call__(self, route, request):
+        path = urlparse(request.url).path
+        if path in self.fail:
+            return route.fulfill(status=500, content_type="application/json",
+                                 body=json.dumps({"code": "XX000", "message": "boom", "details": None, "hint": None}))
+        if path in self.paths:
+            take = self.snapshot.get(path)
+            self.held.append((route, request, json.dumps(take(), ensure_ascii=False) if take else None))
+            return None
+        return self.mock(route, request)
+
+    def release(self) -> None:
+        self.paths = set()
+        held, self.held = self.held, []
+        for route, request, body in held:
+            if body is None:
+                self.mock(route, request)
+            else:
+                route.fulfill(status=200, content_type="application/json", body=body)
+
+
+def check_accounts(browser, base: str, shots: Path, checks: dict, facts: dict) -> None:
+    roster = {"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"}, "trainees": [], "mishmarim": []}
+    for w in WIDTHS:
+        mock = AccountsMock(roster)
+        ctx = browser.new_context(viewport={"width": w, "height": 900}, locale="he-IL")
+        ctx.route(f"{MOCK}/**", mock)
+        key = f"sb-{urlparse(MOCK).hostname.split('.')[0]}-auth-token"
+        ctx.add_init_script(f"localStorage.setItem({json.dumps(key)}, {json.dumps(json.dumps(session()))})")
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        asked: list[str] = []
+        page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+        page.goto(f"{base}/#/accounts")
+        k = f"accounts@{w}: "
+        f: dict = {}
+        try:
+            page.get_by_role("heading", name="שיוך חשבונות").wait_for(timeout=5000)
+            f["reads"] = mock.count("/rest/v1/rpc/v2_accounts")
+            f["own_input"] = page.locator("#email-100").count()
+            f["pending"] = page.get_by_text("b.new@example.org").count()
+            page.screenshot(path=str(shots / f"v2-accounts-{w}.png"), full_page=True)
+            # the pending sign-in → the row without an address
+            page.select_option("#pick-b\\.new\\@example\\.org", "2")
+            page.get_by_role("button", name="שייך", exact=True).click()
+            page.get_by_role("status").wait_for(timeout=5000)
+            f["linked_notice"] = page.get_by_role("status").inner_text()
+            f["pending_after"] = page.get_by_text("ניסו להיכנס ולא שויכו").count()
+            f["row2"] = page.locator("#email-2").input_value()
+            # an address already on another row: refused, and said
+            page.locator("#email-2").fill("A@example.org ")
+            page.locator("form", has=page.locator("#email-2")).get_by_role("button", name="שמור").click()
+            page.get_by_role("alert").wait_for(timeout=5000)
+            f["taken"] = page.get_by_role("alert").inner_text()
+            f["row2_kept"] = mock.people[2]["email"]
+            # unlink: asked first, then one call with an empty address
+            page.get_by_role("button", name="ניתוק הכתובת של חניך/ה א").click()
+            page.locator("#email-1").wait_for(timeout=5000)
+            page.wait_for_timeout(300)
+            f["unlinked"] = page.locator("#email-1").input_value()
+            f["asked"] = asked
+            f["overflowX"] = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+        except Exception as e:
+            f["failed_at"] = str(e).splitlines()[0]
+        facts[f"accounts@{w}"] = f
+        checks[k + "one v2_accounts on arrival; the pending sign-in listed; no field for the instructor's own row"] = \
+            f.get("reads") == 1 and f.get("pending", 0) >= 1 and f.get("own_input") == 0
+        checks[k + "link → one v2_link_account(row, address), the list redrawn, said"] = \
+            mock.sent()[:1] == [{"p_student_id": 2, "p_email": "b.new@example.org"}] \
+            and f.get("row2") == "b.new@example.org" and f.get("pending_after") == 0 \
+            and "חניך/ה ב" in f.get("linked_notice", "")
+        checks[k + "an address on another row → «taken», said, nothing changed"] = \
+            "כבר משויכת לשורה אחרת" in f.get("taken", "") and f.get("row2_kept") == "b.new@example.org"
+        checks[k + "unlink → asked first, one call with an empty address"] = \
+            len(f.get("asked", [])) == 1 and "a@example.org" in f["asked"][0] \
+            and mock.sent()[-1:] == [{"p_student_id": 1, "p_email": ""}] and f.get("unlinked") == ""
+        checks[k + "no sideways scroll, no page errors"] = f.get("overflowX", 1) <= 0 and not errors
+        ctx.close()
+
+    # back to the tab while the list is on screen: a read still on its way when
+    # a pending sign-in is linked must not put the old list back; a read that
+    # fails leaves the list where it is
+    mock = AccountsMock(roster)
+    hold = Holding(mock, snapshot={"/rest/v1/rpc/v2_accounts": mock.answer})
+    ctx = browser.new_context(viewport={"width": 390, "height": 900}, locale="he-IL")
+    ctx.route(f"{MOCK}/**", hold)
+    key = f"sb-{urlparse(MOCK).hostname.split('.')[0]}-auth-token"
+    ctx.add_init_script(f"localStorage.setItem({json.dumps(key)}, {json.dumps(json.dumps(session()))})")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/#/accounts")
+    g: dict = {}
+    try:
+        page.get_by_role("heading", name="שיוך חשבונות").wait_for(timeout=5000)
+        hold.paths = {"/rest/v1/rpc/v2_accounts"}
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(300)
+        g["held"] = len(hold.held)
+        page.select_option("#pick-b\\.new\\@example\\.org", "2")
+        page.get_by_role("button", name="שייך", exact=True).click()
+        page.get_by_role("status").wait_for(timeout=5000)
+        hold.release()
+        page.wait_for_timeout(600)
+        g["row2"] = page.locator("#email-2").input_value()
+        g["pending"] = page.get_by_text("ניסו להיכנס ולא שויכו").count()
+        hold.fail = {"/rest/v1/rpc/v2_accounts"}
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(600)
+        g["kept"] = page.locator("#email-2").count() == 1 and "משהו השתבש" not in page.locator("body").inner_text()
+    except Exception as e:
+        g["failed_at"] = str(e).splitlines()[0]
+    facts["accounts refetch"] = g
+    checks["accounts: a read on its way while linking → the link stays on the screen"] = \
+        g.get("held") == 1 and g.get("row2") == "b.new@example.org" and g.get("pending") == 0
+    checks["accounts: back to the tab, the read fails → the list stays, no error page"] = \
+        g.get("kept") is True and not errors
+    ctx.close()
+
+
+def check_stale(browser, base: str, shots: Path, checks: dict, facts: dict, demo: dict) -> None:
+    """An older database: a home that answers with a lower v2, or a door that
+    is not there (PostgREST's PGRST202) — one plain screen, never a broken one.
+    And coming back to the tab reads the home again (after any ✓ on its way)."""
+    for name, status, body in (
+        ("older v2", 200, {**demo, "v2": EXPECTED_V2 - 1}),
+        ("no v2 at all", 200, {**demo, "v2": None}),
+        ("missing door", 404, {"code": "PGRST202", "message": "Could not find the function public.v2_my_home",
+                               "details": None, "hint": None}),
+    ):
+        mock = MockSupabase(rpc_status=status, rpc_body=body)
+        ctx, page, errors = auth_page(browser, base, mock, 390, signed_in=True)
+        try:
+            page.get_by_text("האתר מחכה לעדכון של בסיס הנתונים").wait_for(timeout=5000)
+            shown = "v2.sql" in page.locator("main").inner_text()
+            if name == "older v2":
+                page.screenshot(path=str(shots / "v2-stale-390.png"), full_page=True)
+        except Exception:
+            shown = False
+        checks[f"stale: {name} → «run v2.sql again», no page error"] = shown and not errors
+        ctx.close()
+
+    mock = MockSupabase(rpc_body=demo)
+    ctx, page, errors = auth_page(browser, base, mock, 390, signed_in=True)
+    try:
+        page.wait_for_selector("h1")
+        page.wait_for_timeout(600)
+        before = mock.count("/rest/v1/rpc/v2_my_home")
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(600)
+        after = mock.count("/rest/v1/rpc/v2_my_home")
+        h1 = page.locator("h1").count()
+    except Exception:
+        before, after, h1 = 0, 0, 0
+    facts["refetch home"] = {"before": before, "after": after}
+    checks["refetch: back to the tab → one more v2_my_home, the home still drawn"] = \
+        before == 1 and after == 2 and h1 == 1 and not errors
+    ctx.close()
+
+    # a read on its way while a ✓ is tapped: the ✓ stays (the read is older);
+    # a read that fails behind the home leaves the home on the screen
+    hold = Holding(MockSupabase(rpc_body=demo))
+    ctx, page, errors = auth_page(browser, base, hold, 390, signed_in=True)
+    g: dict = {}
+    try:
+        page.wait_for_selector("h1")
+        page.wait_for_timeout(600)
+        hold.paths = {"/rest/v1/rpc/v2_my_home"}
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(300)
+        g["held"] = len(hold.held)
+        box = page.locator("[data-task] button[aria-label^='סמן שבוצע']").filter(visible=True).first
+        tid = box.evaluate("b => b.closest('[data-task]').dataset.task")
+        box.click()
+        page.wait_for_timeout(400)
+        hold.release()
+        page.wait_for_timeout(600)
+        g["tid"] = tid
+        g["done"] = page.locator(f"[data-task='{tid}'] button[aria-label^='החזר לתהליך']").count()
+        g["open"] = page.locator(f"[data-task='{tid}'] button[aria-label^='סמן שבוצע']").count()
+        hold.fail = {"/rest/v1/rpc/v2_my_home"}
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(600)
+        g["kept"] = page.locator("h1").count() == 1 and "משהו השתבש" not in page.locator("body").inner_text()
+    except Exception as e:
+        g["failed_at"] = str(e).splitlines()[0]
+    facts["home refetch held"] = g
+    checks["refetch: a read on its way while ✓ is tapped → the ✓ stays"] = \
+        g.get("held") == 1 and g.get("done", 0) >= 1 and g.get("open") == 0
+    checks["refetch: back to the tab, the read fails → the home stays, no error page"] = \
+        g.get("kept") is True and not errors
+    ctx.close()
 
 
 def workfile_fixture() -> dict:
@@ -675,10 +987,12 @@ def check_workfile(browser, demo_base: str, auth_base: str, shots: Path, checks:
         checks[k + "no sideways scroll, no page errors"] = f.get("overflowX", 1) <= 0 and not errors
         ctx.close()
 
-    # the instructor: everything visible, nothing to write with
+    # the instructor: the same editors as the pair, a ✓ saved (in the
+    # instructor's name — the database's business), the note says so; and
+    # coming back to the tab reads the evening again
     seen = dict(wf, viewer="instructor")
     mock = MockSupabase(rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"},
-                                  "trainees": []}, wf_body=seen)
+                                  "trainees": [], "mishmarim": []}, wf_body=seen)
     ctx, page, errors = wf_page(browser, auth_base, mock, 390, mid)
     try:
         page.get_by_role("heading", name=re.compile(rf"משמר #{mid:02d}")).wait_for(timeout=5000)
@@ -686,17 +1000,58 @@ def check_workfile(browser, demo_base: str, auth_base: str, shots: Path, checks:
           add: !!document.querySelector('#new-task'),
           edits: document.querySelectorAll('button[aria-label^="עריכה"], button[aria-label^="מחיקה"]').length,
           live: [...document.querySelectorAll('button[aria-label^="סמן שבוצע"]')].filter(b => !b.disabled).length,
-          note: document.body.innerText.includes('צפייה בלבד'),
+          note: document.body.innerText.includes('השינויים נשמרים בשמך'),
         })""")
+        tid = int(page.locator("details[open] [data-task]").first.get_attribute("data-task"))
+        page.locator(f"[data-task='{tid}'] button[aria-label^='סמן שבוצע']").click()
+        page.wait_for_timeout(400)
+        g["tick"] = [c["body"] for c in mock.calls if c["path"] == "/rest/v1/rpc/v2_set_task_status"]
+        g["tid"] = tid
+        before = mock.count("/rest/v1/rpc/v2_workfile")
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(600)
+        g["reads"] = (before, mock.count("/rest/v1/rpc/v2_workfile"))
+        page.screenshot(path=str(shots / "v2-workfile-instructor-390.png"), full_page=True)
     except Exception as e:
         g = {"failed_at": str(e).splitlines()[0]}
-    writes = [c["path"] for c in mock.calls if c["path"] in (
-        "/rest/v1/rpc/v2_add_task", "/rest/v1/rpc/v2_edit_task", "/rest/v1/rpc/v2_delete_task",
-        "/rest/v1/rpc/v2_set_task_status")]
     facts["workfile instructor"] = g
-    checks["workfile instructor: view-only — no add, no edit/delete, no live ✓, says so; no write sent"] = \
-        g.get("add") is False and g.get("edits") == 0 and g.get("live") == 0 and g.get("note") is True \
-        and not writes and not errors
+    checks["workfile instructor: every editor, says the changes are saved in their name; ✓ → one save"] = \
+        g.get("add") is True and g.get("edits", 0) > 0 and g.get("live", 0) > 0 and g.get("note") is True \
+        and g.get("tick") == [{"p_task_id": g.get("tid"), "p_status": "DONE"}] and not errors
+    checks["workfile refetch: back to the tab → one more v2_workfile"] = g.get("reads") == (1, 2)
+    ctx.close()
+
+    # a read of the evening on its way while a ✓ is tapped: the ✓ stays; a read
+    # that fails behind the workfile leaves it on the screen
+    hold = Holding(MockSupabase(rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"},
+                                          "trainees": [], "mishmarim": []}, wf_body=seen))
+    ctx, page, errors = wf_page(browser, auth_base, hold, 390, mid)
+    h: dict = {}
+    try:
+        page.get_by_role("heading", name=re.compile(rf"משמר #{mid:02d}")).wait_for(timeout=5000)
+        hold.paths = {"/rest/v1/rpc/v2_workfile"}
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(300)
+        h["held"] = len(hold.held)
+        tid = int(page.locator("details[open] [data-task]").first.get_attribute("data-task"))
+        page.locator(f"[data-task='{tid}'] button[aria-label^='סמן שבוצע']").click()
+        page.wait_for_timeout(400)
+        hold.release()
+        page.wait_for_timeout(600)
+        h["done"] = page.locator(f"[data-task='{tid}'] button[aria-label^='החזר לתהליך']").count()
+        h["open"] = page.locator(f"[data-task='{tid}'] button[aria-label^='סמן שבוצע']").count()
+        hold.fail = {"/rest/v1/rpc/v2_workfile"}
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(600)
+        h["kept"] = page.get_by_role("heading", name=re.compile(rf"משמר #{mid:02d}")).count() == 1 \
+            and "משהו השתבש" not in page.locator("body").inner_text()
+    except Exception as e:
+        h["failed_at"] = str(e).splitlines()[0]
+    facts["workfile refetch held"] = h
+    checks["workfile refetch: a read on its way while ✓ is tapped → the ✓ stays"] = \
+        h.get("held") == 1 and h.get("done", 0) >= 1 and h.get("open") == 0
+    checks["workfile refetch: the read fails → the workfile stays, no error page"] = \
+        h.get("kept") is True and not errors
     ctx.close()
 
 
@@ -1035,9 +1390,11 @@ def check_structure(browser, demo_base: str, auth_base: str, shots: Path, checks
         built == [{"p_mishmar_id": mid, "p_kind": "skeleton"}] and not errors
     ctx.close()
 
-    # the instructor: the same evening, not one editor, not one write
+    # the instructor: the same evening, the pair's editors (what a door then
+    # writes, in whose name, is test_v2_structure.py's business)
     mock = StructureMock(dict(base_wf, viewer="instructor"),
-                         rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"}, "trainees": []})
+                         rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"},
+                                   "trainees": [], "mishmarim": []})
     ctx, page, errors = wf_page(browser, auth_base, mock, 390, mid)
     try:
         page.get_by_role("tab", name="הערב").click()
@@ -1046,14 +1403,13 @@ def check_structure(browser, demo_base: str, auth_base: str, shots: Path, checks
           editors: document.querySelectorAll('[data-add], select, button[aria-label^="עריכת"], '
                    + 'button[aria-label^="סגירה"], button[aria-label^="הסרה"], button[aria-label="מחיקת ההפסקה"]').length,
           adds: [...document.querySelectorAll('button')].filter(b => b.textContent.startsWith('➕')).length,
-          topicEdit: !!document.querySelector('button[aria-label="עריכת הנושא"]'),
           phones: document.querySelectorAll('a[href^="tel:"]').length,
         })""")
     except Exception as e:
         h = {"failed_at": str(e).splitlines()[0]}
     facts["structure instructor"] = h
-    checks["structure instructor: phones shown, not one editor, no write sent"] = \
-        h.get("editors") == 0 and h.get("adds") == 0 and h.get("topicEdit") is False and h.get("phones", 0) >= 1 \
+    checks["structure instructor: phones shown, the pair's editors, nothing sent unasked"] = \
+        h.get("editors", 0) > 0 and h.get("adds", 0) > 0 and h.get("phones", 0) >= 1 \
         and not any(c["path"].rsplit("/", 1)[-1] in STRUCTURE_DOORS for c in mock.calls) and not errors
     ctx.close()
 
@@ -1224,9 +1580,10 @@ def check_upload(browser, demo_base: str, auth_base: str, shots: Path, checks: d
         checks[k + "no sideways scroll, no page errors"] = f.get("overflowX", 1) <= 0 and not errors
         ctx.close()
 
-    # the instructor: not one upload
+    # the instructor: the pair's uploads (the function lets the instructor in)
     mock = UploadMock(dict(base_wf, viewer="instructor"),
-                      rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"}, "trainees": []})
+                      rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"},
+                                "trainees": [], "mishmarim": []})
     ctx, page, errors = wf_page(browser, auth_base, mock, 390, mid)
     try:
         page.get_by_role("tab", name="הערב").click()
@@ -1235,8 +1592,8 @@ def check_upload(browser, demo_base: str, auth_base: str, shots: Path, checks: d
     except Exception as e:
         h = {"failed_at": str(e).splitlines()[0]}
     facts["upload instructor"] = h
-    checks["upload instructor: no file input, no upload button"] = h.get("inputs") == 0 and h.get("buttons") == 0 \
-        and not errors
+    checks["upload instructor: the file inputs and upload buttons are there"] = h.get("inputs", 0) > 0 \
+        and h.get("buttons", 0) > 0 and not errors
     ctx.close()
 
     # the demo: says it uploads nowhere, and does not
@@ -1416,7 +1773,7 @@ def check_after(browser, demo_base: str, auth_base: str, shots: Path, checks: di
         e.get("form") == 0 and e.get("budget_form") == 1 and not errors
     ctx.close()
 
-    # the instructor: everything to read, nothing to write with
+    # the instructor: the lists and the pair's ways to change them
     seen = json.loads(json.dumps(base_wf))
     seen["viewer"] = "instructor"
     seen["logistics"] = [{"id": 1, "kind": "כיבוד", "label": "שתייה", "detail": None, "done": False}]
@@ -1424,7 +1781,8 @@ def check_after(browser, demo_base: str, auth_base: str, shots: Path, checks: di
                          "rating": 5, "what_worked": "מצוין", "what_didnt": None, "mine": False}]
     seen["budget"] = [{"id": 1, "expense_type": "כיבוד", "description": "כיבוד", "actual_cost": 80}]
     seen["mishmar"]["budget_used"] = 80
-    mock = UploadMock(seen, rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"}, "trainees": []})
+    mock = UploadMock(seen, rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"},
+                                      "trainees": [], "mishmarim": []})
     ctx, page, errors = wf_page(browser, auth_base, mock, 390, mid)
     try:
         page.get_by_role("tab", name="לוגיסטיקה").click()
@@ -1433,15 +1791,15 @@ def check_after(browser, demo_base: str, auth_base: str, shots: Path, checks: di
              "add": page.get_by_label("פריט לכיבוד").count(), "upload": page.locator("input[type=file]").count()}
         page.get_by_role("tab", name="משוב וסיכום").click()
         page.get_by_text("80 ₪").first.wait_for(timeout=5000)
-        h.update(forms=page.locator("form").count(), stars=page.get_by_role("radio").count(),
+        h.update(budget_form=page.get_by_role("form", name="הוספה לתקציב").count(),
                  trash=page.locator("[data-budget] button").count(),
                  list=page.get_by_text("משוב שנרשם (1)").count())
     except Exception as ex:
         h = {"failed_at": str(ex).splitlines()[0]}
     facts["after instructor"] = h
-    checks["after instructor: the lists, the feedback given and the total — no ✓, no add, no upload, "
-           "no form, no 🗑"] = h.get("lg_buttons") == 0 and h.get("add") == 0 and h.get("upload") == 0 \
-        and h.get("forms") == 0 and h.get("stars") == 0 and h.get("trash") == 0 and h.get("list") == 1 \
+    checks["after instructor: the lists and the total, with the pair's ✓, add, upload, budget form and 🗑; "
+           "nothing sent unasked"] = h.get("lg_buttons", 0) > 0 and h.get("add") == 1 and h.get("upload", 0) > 0 \
+        and h.get("budget_form") == 1 and h.get("trash", 0) > 0 and h.get("list") == 1 \
         and not any(c["path"].rsplit("/", 1)[-1] in AFTER_DOORS for c in mock.calls) and not errors
     ctx.close()
 

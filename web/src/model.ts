@@ -33,6 +33,23 @@ export interface Home {
   me: { id: number; name: string };
   mishmarim: Mishmar[];
   tasks: Task[];
+  v2?: number;              // the database's v2.sql version (version.ts)
+}
+
+// v2_accounts(): every row's linked Google address and last sign-in, and the
+// Google sign-ins that are on no row — the instructor's only
+export interface AccountRow {
+  id: number;
+  name: string;
+  role: string;
+  email: string | null;
+  last_sign_in: string | null;
+  me: boolean;
+}
+export interface Accounts {
+  status: "ok";
+  people: AccountRow[];
+  pending: { email: string; last_sign_in: string | null }[];
 }
 
 export type PhaseKey = "topic" | "content" | "logistics" | "after";

@@ -3,10 +3,12 @@ import demoData from "./demo.json";
 import { askedForDemo, configProblem, demoMode, signOut, supabase, type ConfigProblem } from "./supabase";
 import { Card, Centered, CheckButton, Chip, H2, Shell, Stepper, type Preview } from "./ui";
 import WorkfileScreen from "./Workfile";
+import AccountsScreen from "./Accounts";
 import {
   clean, countdown, deadline, fmtDate, heTasks, heroOf, lateByMishmar, localToday, parseDate, phaseDue, progress,
   type Home, type LateGroup, type Mishmar, type Progress, type Status, type Task,
 } from "./model";
+import { isStale, missingDoor } from "./version";
 
 type Trainee = { id: number; name: string };
 
@@ -16,18 +18,25 @@ type Load =
   | { kind: "not_linked"; email: string }
   | { kind: "wrong_provider" }
   | { kind: "error"; message: string }
-  // the instructor's row: no evenings of their own — the trainees to view
-  | { kind: "instructor"; me: Trainee; trainees: Trainee[] }
+  // the database holds an older v2.sql than this build needs (version.ts)
+  | { kind: "stale" }
+  // the instructor's row: no evenings of their own — the trainees to view,
+  // and every evening of the season, each a workfile they may write in
+  | { kind: "instructor"; me: Trainee; trainees: Trainee[]; mishmarim: Mishmar[] }
   | { kind: "ok"; home: Home };
 
-// #/m/8 — evening 8's workfile; anything else — the home. A hash route needs
-// nothing from the host: GitHub Pages serves the one index.html either way.
-function readRoute(): number | null {
+// #/m/8 — evening 8's workfile; #/accounts — the instructor's linking of
+// Google addresses; anything else — the home. A hash route needs nothing from
+// the host: GitHub Pages serves the one index.html either way.
+type Route = number | "accounts" | null;
+
+function readRoute(): Route {
+  if (window.location.hash === "#/accounts") return "accounts";
   const m = /^#\/m\/(\d+)$/.exec(window.location.hash);
   return m ? Number(m[1]) : null;
 }
 
-function useRoute(): number | null {
+function useRoute(): Route {
   const [mid, setMid] = useState(readRoute);
   useEffect(() => {
     const onHash = () => { setMid(readRoute()); window.scrollTo(0, 0); };
@@ -44,19 +53,29 @@ function useHome(): [Load, (fn: (h: Home) => Home) => void, () => void] {
     demoMode ? { kind: "ok", home: demoData as Home } : { kind: "loading" },
   );
   const refetch = useRef<() => void>(() => {});
+  // Every read and every local change takes a number; a read answers only if
+  // nothing came after it — a slow read must not undo a ✓ tapped meanwhile.
+  const asked = useRef(0);
   useEffect(() => {
     if (demoMode || !supabase) return;
     const sb = supabase;
-    const fetchHome = async (signedIn: boolean) => {
+    // quiet: a read behind a screen already shown (back to the tab, a token
+    // refresh) — if it fails, that screen stays rather than an error page
+    const fetchHome = async (signedIn: boolean, quiet = false) => {
+      const n = ++asked.current;
       if (!signedIn) return setLoad({ kind: "signed_out" });
       const { data, error } = await sb.rpc("v2_my_home");
-      if (error) return setLoad({ kind: "error", message: error.message });
+      if (n !== asked.current) return;
+      if (missingDoor(error)) return setLoad({ kind: "stale" });
+      if (error) return quiet ? undefined : setLoad({ kind: "error", message: error.message });
       const status = (data as { status?: string })?.status;
+      const v2 = (data as { v2?: unknown })?.v2;
+      if ((status === "ok" || status === "instructor") && isStale(v2)) return setLoad({ kind: "stale" });
       if (status === "ok") return setLoad({ kind: "ok", home: data as Home });
       if (status === "not_linked") return setLoad({ kind: "not_linked", email: (data as { email: string }).email });
       if (status === "instructor") {
-        const { me, trainees } = data as { me: Trainee; trainees: Trainee[] };
-        return setLoad({ kind: "instructor", me, trainees });
+        const { me, trainees, mishmarim } = data as { me: Trainee; trainees: Trainee[]; mishmarim: Mishmar[] };
+        return setLoad({ kind: "instructor", me, trainees, mishmarim: mishmarim ?? [] });
       }
       if (status === "wrong_provider") return setLoad({ kind: "wrong_provider" });
       setLoad({ kind: "signed_out" });
@@ -67,17 +86,20 @@ function useHome(): [Load, (fn: (h: Home) => Home) => void, () => void] {
     // refresh (hourly) does refetch. Deferred: a Supabase call made inside this
     // callback can deadlock the auth lock.
     let last: string | null | undefined;
-    refetch.current = () => { if (last) void fetchHome(true); };
+    refetch.current = () => { if (last) void fetchHome(true, true); };
     const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
       const token = session?.access_token ?? null;
       if (token === last) return;
+      const refreshed = Boolean(last) && token !== null;   // the same person, a new token
       last = token;
-      setTimeout(() => fetchHome(token !== null), 0);
+      setTimeout(() => fetchHome(token !== null, refreshed), 0);
     });
     return () => sub.subscription.unsubscribe();
   }, []);
-  const update = (fn: (h: Home) => Home) =>
+  const update = (fn: (h: Home) => Home) => {
+    asked.current++;                                    // a read already on its way is older than this
     setLoad((l) => (l.kind === "ok" ? { kind: "ok", home: fn(l.home) } : l));
+  };
   return [load, update, () => refetch.current()];
 }
 
@@ -94,7 +116,7 @@ function TaskCard({ t, today, onToggle }: { t: Task; today: Date; onToggle?: (t:
   const dl = deadline(t, today);
   const soon = dl.daysLeft !== null && dl.daysLeft >= 0 && dl.daysLeft <= 7;
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-line bg-white p-3">
+    <div className="flex items-start gap-3 rounded-xl border border-line bg-white p-3" data-task={t.id}>
       <div className="min-w-0 flex-1">
         <p className="font-semibold leading-snug">{clean(t.task_description)}</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -313,19 +335,70 @@ function HomeScreen({ home, today, onToggle, alert, preview }: {
   );
 }
 
-// The instructor's way in: every trainee, one tap to see that trainee's home
-// exactly as they will — before the link goes out to them.
-function InstructorScreen({ me, trainees, opening, onPick, alert }: {
-  me: Trainee; trainees: Trainee[]; opening: number | null; onPick: (t: Trainee) => void; alert?: string | null;
+// one evening on the instructor's list: a door to its workfile
+function EveningLink({ m, today }: { m: Mishmar; today: Date }) {
+  const cd = countdown(m, today);
+  return (
+    <a href={`#/m/${m.id}`} className="block rounded-xl border border-line bg-white px-4 py-3 hover:border-navy">
+      <span className="font-bold text-navy">#{String(m.id).padStart(2, "0")} · {fmtDate(m.gregorian_date)}</span>
+      <span className="mt-0.5 block text-sm">
+        {m.topic ? clean(m.topic) : <span className="text-muted">הנושא עוד לא נסגר</span>}
+      </span>
+      <span className="mt-1.5 flex flex-wrap gap-1.5">
+        {cd && <Chip kind={cd.kind}>{cd.text}</Chip>}
+        {m.owners.length ? <Chip kind="blue">👥 {m.owners.join(" · ")}</Chip> : <Chip kind="gray">צוות</Chip>}
+      </span>
+    </a>
+  );
+}
+
+// The instructor's way in: every evening of the season, each a workfile to
+// work on as a pair does (saved in the instructor's name); every trainee, one
+// tap to see that trainee's home exactly as they will; and the linking of
+// Google addresses.
+function InstructorScreen({ me, trainees, mishmarim, today, opening, onPick, alert }: {
+  me: Trainee; trainees: Trainee[]; mishmarim: Mishmar[]; today: Date;
+  opening: number | null; onPick: (t: Trainee) => void; alert?: string | null;
 }) {
+  const [coming, past] = useMemo(() => {
+    const at = (m: Mishmar) => parseDate(m.gregorian_date)?.getTime() ?? Number.POSITIVE_INFINITY;
+    const sorted = [...mishmarim].sort((a, b) => at(a) - at(b) || a.id - b.id);
+    const now = today.getTime();
+    return [sorted.filter((m) => at(m) >= now), sorted.filter((m) => at(m) < now).reverse()];
+  }, [mishmarim, today]);
   return (
     <Shell name={me.name} alert={alert}>
       <h1 className="font-display text-3xl font-extrabold text-navy">שלום, {me.name}</h1>
       <p className="mt-2 text-muted">
-        כאן אפשר לראות את המסך של כל חניך, בדיוק כפי שהחניך רואה אותו, ולבדוק אותו לפני ששולחים את הקישור.
-        סימון ✓ במצב הזה לא נשמר.
+        כל תיק משמר פתוח כאן לעבודה, כמו אצל הזוג — מה שמשנים בו נשמר בשמך.
       </p>
+      <a href="#/accounts"
+         className="mt-4 inline-block rounded-xl border border-navy px-4 py-2 font-bold text-navy hover:bg-navy-soft">
+        🔗 שיוך חשבונות
+      </a>
+      <H2>המשמרים הבאים</H2>
+      {coming.length === 0 ? (
+        <p className="text-muted">אין משמרים נוספים העונה.</p>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {coming.map((m) => <EveningLink key={m.id} m={m} today={today} />)}
+        </div>
+      )}
+      {past.length > 0 && (
+        <details className="mt-6 rounded-2xl border border-line bg-white">
+          <summary className="flex items-center gap-2 px-4 py-3">
+            <span className="chev text-muted" aria-hidden>‹</span>
+            <span className="font-bold">משמרים שעברו ({past.length})</span>
+          </summary>
+          <div className="grid gap-2 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
+            {past.map((m) => <EveningLink key={m.id} m={m} today={today} />)}
+          </div>
+        </details>
+      )}
       <H2>החניכים</H2>
+      <p className="mb-3 text-sm text-muted">
+        המסך של כל חניך, בדיוק כפי שהוא רואה אותו — לבדוק לפני ששולחים את הקישור. סימון ✓ במצב הזה לא נשמר.
+      </p>
       {trainees.length === 0 ? (
         <p className="text-muted">אין עדיין חניכים במערכת.</p>
       ) : (
@@ -399,6 +472,17 @@ export default function App() {
   // one save at a time per task, in tap order: two quick taps must reach the
   // database in the order they were made
   const queue = useRef(new Map<number, Promise<void>>());
+  // back to the tab (a phone woken, another app left): read the home again —
+  // after any ✓ still on its way — so what the partner or the instructor
+  // changed meanwhile shows. Quietly: the screen stays until the answer.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void Promise.all([...queue.current.values()]).then(() => reloadHome());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
 
   const setStatus = (id: number, status: Status, onlyIf?: Status) =>
     update((h) => ({
@@ -477,14 +561,19 @@ export default function App() {
       return (
         <Centered>
           <p>התחברת בתור <span dir="ltr" className="font-bold">{load.email}</span>, אבל הכתובת הזו עדיין לא משויכת לאף חניך.</p>
-          <p className="mt-2 text-sm text-muted">בקשו מהמדריך לשייך אותה בלוח הבקרה, תחת «שיוך חשבונות».</p>
+          <p className="mt-2 text-sm text-muted">
+            בקשו מהמדריך לשייך את הכתובת. היא כבר מופיעה אצלו באתר, ברשימת «ניסו להיכנס», ואחרי השיוך מרעננים את הדף.
+          </p>
           {/* an instructor whose address is not on the instructor's row yet
               lands here too — it must not read as a fault */}
           <div className="mt-5 rounded-xl bg-navy-soft px-4 py-3 text-sm">
             <p>
-              <span className="font-bold">חשבון של המדריך?</span> כדי לראות כאן את המסכים של החניכים, שייכו את
-              הכתובת הזו בלוח הבקרה, תחת «שיוך חשבונות», בשורה של המדריך.
+              <span className="font-bold">חשבון של המדריך?</span> את הכתובת של המדריך משייכים פעם אחת ב-SQL Editor
+              של Supabase:
             </p>
+            <code dir="ltr" className="mt-1 block break-all rounded bg-white px-2 py-1 text-start text-xs">
+              select v2_private.set_instructor_email('{load.email}');
+            </code>
             <a href="?demo" className="mt-2 inline-block font-bold text-navy underline underline-offset-2">
               למסך החניך במצב הדגמה ←
             </a>
@@ -501,18 +590,36 @@ export default function App() {
       );
     case "error":
       return <Centered><p className="text-late">משהו השתבש: {load.message}</p></Centered>;
+    case "stale":
+      // the site was published before the database caught up (v2.sql not run
+      // again yet): say so plainly, not as a broken button
+      return (
+        <Centered>
+          <p className="font-display text-lg font-extrabold text-navy" role="alert">האתר מחכה לעדכון של בסיס הנתונים</p>
+          <p className="mt-2 text-sm text-muted">
+            האתר התעדכן, אבל בסיס הנתונים עוד לא. המדריך צריך להריץ שוב את הקובץ v2.sql ב-SQL Editor של Supabase.
+            אחרי זה מרעננים את הדף.
+          </p>
+          <button type="button" onClick={signOut} className="mt-4 text-sm underline">התנתקות</button>
+        </Centered>
+      );
     case "instructor": {
       const exit = { name: preview?.name ?? "", onExit: () => { setPreview(null); window.location.hash = "#/"; } };
-      if (route !== null) return <WorkfileScreen key={route} mid={route} preview={preview ? exit : undefined} />;
+      if (typeof route === "number") {
+        // from a trainee's home as they see it: their view, nothing saved;
+        // from the list of evenings: the workfile to work on
+        return <WorkfileScreen key={route} mid={route} preview={preview ? exit : undefined} />;
+      }
+      if (route === "accounts") return <AccountsScreen me={load.me.name} />;
       return preview ? (
         <HomeScreen home={preview.home} today={today} onToggle={togglePreview} alert={saveError} preview={exit} />
       ) : (
-        <InstructorScreen me={load.me} trainees={load.trainees} opening={opening} onPick={openPreview}
-                          alert={saveError} />
+        <InstructorScreen me={load.me} trainees={load.trainees} mishmarim={load.mishmarim} today={today}
+                          opening={opening} onPick={openPreview} alert={saveError} />
       );
     }
     case "ok":
-      if (route !== null) return <WorkfileScreen key={route} mid={route} />;
+      if (typeof route === "number") return <WorkfileScreen key={route} mid={route} />;
       return <HomeScreen home={load.home} today={today} onToggle={onToggle} alert={saveError} />;
   }
 }
