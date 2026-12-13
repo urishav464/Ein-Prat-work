@@ -261,7 +261,13 @@ More probe traps that produced false test results here: **input placeholders nev
 - **The candidate add form has two submits**: «➕ מועמד» adds to the list, «✅ סגור מרצה» adds AND
   closes in one click — with a single option there was no door until the person had first been a
   candidate. Each candidate row carries an editable phone field (`cph-…`, `on_change` →
-  `dm.set_candidate_phone`), which used to be a label once typed.
+  `dm.set_candidate_phone`), which used to be a label once typed. **Every phone box is
+  `max_chars=40`** (`cph-`, `cp-`, `pp-`), the limit v2's doors already had: a pasted stretch
+  of the workfile page once filled two closed speakers' phones and, through the index's
+  learn-the-phone rule, their contacts (#04, #09 — v2 drew it as one giant 📞 link;
+  `migrations/2026-12-pasted-phones.sql`). Measured on 1.64: typing stops at 40, a longer
+  paste is refused whole (the box stays as it was), no `maxlength` attribute is rendered,
+  and a stored value longer than the cap still draws in full without an error.
 - **Adds are callbacks, never `st.rerun()`**: both add forms (`_add_candidate_clicked`,
   `_add_presenter_clicked`) and the two «➕ הוסף» slot buttons (`_add_slot_clicked`, which also
   syncs the new slot's tasks) read their keyed inputs from `session_state`, write, and reset the

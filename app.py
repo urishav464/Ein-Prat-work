@@ -2867,9 +2867,11 @@ def _candidate_rows(mid: int, l: dict, cands: list[dict]) -> None:
         cr = st.container(horizontal=True, wrap=True, gap="small",
                           vertical_alignment="center")
         cr.markdown(f"**{_clean(cand['name'])}**", unsafe_allow_html=True, width="stretch")
-        # the phone is a field, not a label — it was not editable once typed
+        # the phone is a field, not a label — it was not editable once typed.
+        # 40 characters, as v2's doors: a pasted stretch of this page once
+        # landed in two phones (#04, #09) and in the index's contact with them
         pkey = f"cph-{cand['id']}"
-        cr.text_input("טלפון", key=pkey, value=cand.get("phone") or "", width=140,
+        cr.text_input("טלפון", key=pkey, value=cand.get("phone") or "", width=140, max_chars=40,
                       placeholder="טלפון", label_visibility="collapsed",
                       on_change=_phone_changed, args=(cand["id"], pkey))
         cur = cand.get("status") or dm.SPEAKER_STATUSES[0]
@@ -2894,7 +2896,7 @@ def _candidate_rows(mid: int, l: dict, cands: list[dict]) -> None:
         fr = st.container(horizontal=True, wrap=True, gap="small")
         fr.text_input("שם מרצה", key=f"cn-{l['id']}", width="stretch",
                       label_visibility="collapsed", placeholder="שם מרצה אפשרי")
-        fr.text_input("טלפון", key=f"cp-{l['id']}", width=150,
+        fr.text_input("טלפון", key=f"cp-{l['id']}", width=150, max_chars=40,
                       label_visibility="collapsed", placeholder="טלפון (רשות)")
         fr.form_submit_button("➕ מועמד", on_click=_add_candidate_clicked,
                               args=(l["id"], mid, False))
@@ -2960,7 +2962,7 @@ def _panel_rows(mid: int, l: dict, cands: list[dict]) -> None:
                     + (f" {_chip('✅ סגור', 'green')}" if done else ""),
                     unsafe_allow_html=True, width="stretch")
         pkey = f"cph-{cand['id']}"
-        cr.text_input("טלפון", key=pkey, value=cand.get("phone") or "", width=140,
+        cr.text_input("טלפון", key=pkey, value=cand.get("phone") or "", width=140, max_chars=40,
                       placeholder="טלפון", label_visibility="collapsed",
                       on_change=_phone_changed, args=(cand["id"], pkey))
         cur = cand.get("status") or dm.SPEAKER_STATUSES[0]
@@ -2985,7 +2987,7 @@ def _panel_rows(mid: int, l: dict, cands: list[dict]) -> None:
         fr = st.container(horizontal=True, wrap=True, gap="small")
         fr.text_input("שם מרצה", key=f"pn-{l['id']}", width="stretch",
                       label_visibility="collapsed", placeholder="שם מרצה לפאנל")
-        fr.text_input("טלפון", key=f"pp-{l['id']}", width=150,
+        fr.text_input("טלפון", key=f"pp-{l['id']}", width=150, max_chars=40,
                       label_visibility="collapsed", placeholder="טלפון (רשות)")
         fr.form_submit_button("➕ לפאנל", on_click=_add_panelist_clicked,
                               args=(l["id"], mid, False))
