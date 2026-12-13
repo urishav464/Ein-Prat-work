@@ -186,7 +186,7 @@ More probe traps that produced false test results here: **input placeholders nev
 - **Project hooks**: `.claude/settings.json` runs `.claude/hooks/guard-bash.sh` before every Bash
   call. It matches the secrets file as a *path token* (start / whitespace / quote / `=` / redirect /
   paren before it), so writing docs that mention the file in backticks passes; a quote-preceded
-  prose mention is blocked on purpose. The push check needs an actual invocation (`git push` followed by whitespace) and inspects only that line's arguments, so a commit message describing the rule still commits. Tests live outside the repo (`/tmp/pwtest/hooktest.py`),
+  prose mention is blocked on purpose. The push check needs an actual invocation (`git push` followed by whitespace) and inspects only that line's arguments, so a commit message describing the rule still commits; every invocation in a command is judged on its own. `main` is allowed only for `urishav464/mishmar` (the site's deploy repo publishes from it): the repository is read from `git -C <dir>` or the hook input's `cwd` and its `origin` must be exactly that repo — a `cd` inside the command, a look-alike name or a folder that is no repo stays blocked. Tests live outside the repo (15 cases, the scratchpad's `hooktest/hooktest.py` — written with the file tool, since a test that names the secrets file trips the hook),
   because the command strings they feed would trip the hook if typed into a live Bash call.
 
 ## Layout that adapts without a rerun (the flex rule)
