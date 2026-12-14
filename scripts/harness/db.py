@@ -29,7 +29,7 @@ DATA = Path(os.environ.get("MISHMAR_PG_DATA", "/tmp/mishmar-pg"))
 PORT = int(os.environ.get("MISHMAR_PG_PORT", "55432"))
 SOCK = "/tmp"
 FIXTURE = "mishmar_fixture"
-LOGFILE = "/tmp/mishmar-pg.log"
+LOGFILE = f"{DATA}.log"          # /tmp/mishmar-pg.log by default; beside its own data dir
 
 
 def out(**kw) -> None:
@@ -54,7 +54,7 @@ def _sh(a: str) -> str:
 
 
 def psql(sql: str, db: str = "postgres") -> str:
-    r = _as_postgres([str(PG_BIN / "psql"), "-h", SOCK, "-p", str(PORT), "-d", db,
+    r = _as_postgres([str(PG_BIN / "psql"), "-h", SOCK, "-p", str(PORT), "-U", "postgres", "-d", db,
                       "-v", "ON_ERROR_STOP=1", "-q", "-tA", "-f", "-"], stdin=sql)
     if r.returncode:
         raise RuntimeError(r.stderr.strip()[:400])
@@ -71,7 +71,9 @@ def start() -> None:
         raise SystemExit(out(ok=False, blocked=f"PostgreSQL 16 is not installed ({PG_BIN}); "
                                               "apt-get install -y postgresql-16") or 1)
     if not (DATA / "PG_VERSION").exists():
-        r = _as_postgres([str(PG_BIN / "initdb"), "-D", str(DATA), "-A", "trust", "-E", "UTF8",
+        # `-U postgres`: every DSN here says user=postgres, and initdb names
+        # the superuser after the OS user — `runner` on a GitHub machine (CI)
+        r = _as_postgres([str(PG_BIN / "initdb"), "-D", str(DATA), "-U", "postgres", "-A", "trust", "-E", "UTF8",
                           "--locale=C.UTF-8"])
         if r.returncode:
             raise SystemExit(out(ok=False, blocked="initdb failed: " + r.stderr.strip()[:300]) or 1)

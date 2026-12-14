@@ -16,6 +16,15 @@
 # Until both exist every run fails red, and GitHub e-mails the failure, so a
 # misnamed secret cannot leave the project quietly unpinged. «Run workflow» on
 # the Actions tab tries it at once. Copied from volozhin-week's keep-alive.yml.
+#
+# Two more steps keep the schedules themselves alive (leaving Streamlit, stage 2).
+# GitHub turns off a public repository's scheduled runs after 60 days without
+# a commit — this one, and the site's hourly publish in urishav464/mishmar,
+# which pings the database too and gets a commit only when its workflow
+# changes. Each run re-enables its own workflow, as keepalive-workflow and
+# gh-workflow-immortality do; GitHub does not document that this resets the
+# clock, so the two watch each other: this run fails red (e-mailed) when the
+# publish is no longer `active`, and the publish checks this one once a day.
 name: Keep the database awake
 
 on:
@@ -29,6 +38,8 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    permissions:
+      actions: write     # only to re-enable this workflow (GitHub's 60-day rule)
     steps:
       - name: Ping the database
         env:
@@ -54,3 +65,17 @@ jobs:
           echo "$answer"
           echo "$answer" | grep -q '"ok"[[:space:]]*:[[:space:]]*true' || {
             echo "::error::v2_ping did not answer ok — has web/supabase/v2.sql been run?"; exit 1; }
+      - name: Keep this schedule on (GitHub's 60-day rule)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keep-alive.yml/enable"
+      - name: The site's publish (urishav464/mishmar) is still on its schedule
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api repos/urishav464/mishmar/actions/workflows/deploy.yml --jq .state)
+          echo "urishav464/mishmar deploy.yml: $state"
+          if [ "$state" != "active" ]; then
+            echo "::error::GitHub turned off the site's publish in urishav464/mishmar ($state) — it also pings the database. Turn it back on: github.com/urishav464/mishmar → Actions → «Publish the site» → Enable workflow"
+            exit 1
+          fi
