@@ -52,10 +52,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      # the Deno that runs the function on Supabase (its logs: Deno/2.1.4)
+      # the Deno the test is proven on locally. Not Supabase's own (its logs say
+      # Deno/2.1.4): 2.1.4 ignores DENO_SERVE_ADDRESS, the port the test serves
+      # the function on, and listened on :8000 — the first CI run, 14.12.2026
       - uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.1.4
+          deno-version: v2.9.9
       - name: Build the site (tsc --noEmit + vite build, demo mode)
         working-directory: web
         run: |
