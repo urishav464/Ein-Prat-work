@@ -49,10 +49,25 @@
 --   v2_delete_budget                 and «משוב וסיכום» panels write. Each
 --                                    answers with the evening, as above.
 --
+--   v2_speakers()                    the shared speaker index, for every linked
+--                                    trainee and the instructor: who is in it,
+--                                    their contact details as stored on the
+--                                    index (the instructor's decision,
+--                                    14.12.2026 — as the Streamlit index always
+--                                    showed them), the journal of approaches
+--                                    with the trainee's name, where they taught
+--                                    here and the feedback — never its writer.
+--   v2_reset_evening(evening)        «⚠️ איפוס המשמר»: the pair of the evening
+--                                    or the instructor — dm.reset_mishmar.
+--   v2_set_start_time(evenings, hh:mm) the instructor only: the evenings'
+--                                    opening hour, the slots reflowed.
+--
 -- The instructor reads everything, and since 11.12.2026 (their call) writes
 -- everything a pair can, on every evening — #01/#02 included; their writes are
--- in their own name (the journal, the feedback). Phones and task details reach
--- only the pair of that evening and the instructor; a speakers.contact, nobody.
+-- in their own name (the journal, the feedback). The instructor's home is the
+-- season's dashboard (v2_my_home with v2_private.dashboard_of). A candidate's
+-- phone and task details reach only the pair of that evening and the
+-- instructor; the index's own contact field, every linked trainee (above).
 -- E-mail addresses reach only the instructor, and only through the two account
 -- doors (v2_accounts / v2_link_account) — the one deliberate exception.
 --
@@ -1223,6 +1238,172 @@ BEGIN
 END
 $$;
 
+-- ---- stage 3 of leaving Streamlit: the speaker index, the dashboard, a reset
+
+-- TWIN of dm.SPEAKER_DOMAINS: the broad domains of the index filter, in order,
+-- each with its needles. test_v2_structure.py compares the two lists whole.
+CREATE OR REPLACE FUNCTION v2_private.speaker_domains()
+RETURNS TABLE (ord integer, name text, needles text[])
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, pg_temp
+AS $$
+    VALUES
+        (1, 'תלמוד והלכה', ARRAY['תלמוד', 'הלכה', 'הלכתי', 'גמרא', 'משנה', 'פסיקה', 'רמב"ם']),
+        (2, 'מקרא', ARRAY['תנ"ך', 'מקרא', 'תורה', 'נביאים', 'פרשנות המקרא']),
+        (3, 'מחשבת ישראל והגות', ARRAY['מחשבת ישראל', 'הגות', 'הוגה', 'פילוסופיה יהודית', 'מחשבה יהודית',
+                                       'תיאולוגיה', 'אמונה']),
+        (4, 'פילוסופיה ואתיקה', ARRAY['פילוסופיה', 'אתיקה', 'מוסר', 'אקזיסטנציאליזם', 'ערכים']),
+        (5, 'היסטוריה', ARRAY['היסטוריה', 'היסטוריון', 'שואה', 'עם ישראל לדורותיו']),
+        (6, 'ציונות, מדינה וחברה', ARRAY['ציונות', 'מדינה', 'חברה', 'פוליטי', 'מדיניות', 'צבא', 'מלחמה',
+                                         'משפט', 'כלכלה', 'מגדר', 'פמיניז']),
+        (7, 'קבלה, חסידות ורוחניות', ARRAY['קבלה', 'חסידות', 'חסידי', 'מיסטיקה', 'רוחניות', 'ברסלב',
+                                           'תפילה', 'אושר פנימי']),
+        (8, 'דת, חילון וזהות', ARRAY['חילון', 'חילוני', 'זהות', 'דת ומדינה', 'יהדות חילונית', 'דתיות',
+                                     'תשובה', 'ימים נוראים']),
+        (9, 'פסיכולוגיה וחינוך', ARRAY['פסיכולוגיה', 'טיפול', 'נפש', 'חינוך', 'הוראה', 'למידה']),
+        (10, 'ספרות ושירה', ARRAY['ספרות', 'שירה', 'פיוט', 'משורר', 'סופר', 'כתיבה']),
+        (11, 'אמנות, קולנוע ומוזיקה', ARRAY['אמנות', 'קולנוע', 'סרט', 'מוזיקה', 'ניגון', 'תיאטרון', 'צילום',
+                                            'שפה קולנועית']),
+        (12, 'דתות והשוואתי', ARRAY['בודהיז', 'מזרח', 'יוגה', 'השוואתי', 'נצרות', 'אסלאם', 'דתות'])
+$$;
+
+-- TWIN of dm.classify_domains: every broad domain the free text touches —
+-- possibly none, never a guess. The site reads it at every visit, so the index
+-- no longer waits for the Streamlit app's start to fill speakers.domains
+-- (dm.backfill_speaker_domains, called with the same three fields).
+CREATE OR REPLACE FUNCTION v2_private.classify_domains(p_topics text, p_fit text, p_notes text)
+RETURNS text[]
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, pg_temp
+AS $$
+    WITH b AS (SELECT v2_private.norm_name(coalesce(p_topics, '') || ' ' || coalesce(p_fit, '') || ' '
+                                           || coalesce(p_notes, '')) AS blob)
+    SELECT coalesce(array_agg(d.name ORDER BY d.ord), '{}')
+      FROM b, v2_private.speaker_domains() d
+     WHERE b.blob <> ''
+       AND EXISTS (SELECT 1 FROM unnest(d.needles) n WHERE strpos(b.blob, v2_private.norm_name(n)) > 0)
+$$;
+
+-- TWIN of dm.DEFAULT_TASK_TEMPLATE: what an evening that starts over is given —
+-- only what the EVENING owns; a slot's tasks come with the slot
+CREATE OR REPLACE FUNCTION v2_private.task_template()
+RETURNS TABLE (ord integer, category text, task_description text)
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, pg_temp
+AS $$
+    VALUES (1, 'נושא', 'סגירת נושא'),
+           (2, 'הזמנה', 'הזמנה — עיצוב והפצה'),
+           (3, 'כיבוד', 'כיבוד להפסקות'),
+           (4, 'יום המשמר', 'סידור הבית מדרש'),
+           (5, 'יום המשמר', 'קבלת פנים ופתיחה'),
+           (6, 'יום המשמר', 'מתנות למרצים אשר הגיעו בחינם'),
+           (7, 'אחרי', 'משוב וסיכום')
+$$;
+
+-- The instructor's dashboard, beside what v2_my_home already says about every
+-- evening: every task, every slot (only what the board counts — no phone, no
+-- person), the journal's who-and-when (no trainee, no note) and the budget
+-- lines. What app._dashboard_body reads in its five season-wide queries.
+CREATE OR REPLACE FUNCTION v2_private.dashboard_of()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+    SELECT jsonb_build_object(
+        'tasks', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                         'id', t.id, 'mishmar_id', t.mishmar_id, 'task_description', t.task_description,
+                         'status', t.status, 'category', t.category, 'due_date', t.due_date,
+                         'lesson_id', t.lesson_id)
+                       ORDER BY t.mishmar_id, t.id), '[]'::jsonb)
+                    FROM tasks t),
+        'slots', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                         'id', l.id, 'mishmar_id', l.mishmar_id, 'is_break', l.is_break,
+                         'lesson_role', l.lesson_role, 'format', l.format, 'title', l.title,
+                         'speaker_name', l.speaker_name)
+                       ORDER BY l.mishmar_id, l.slot_order, l.id), '[]'::jsonb)
+                    FROM lessons l),
+        -- newest first, as dm.get_all_outreach: the first row of a speaker is
+        -- where their approach stands now
+        'journal', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                           'speaker_id', o.speaker_id, 'name', sp.name, 'mishmar_id', o.mishmar_id,
+                           'status', o.status, 'created_at', o.created_at)
+                         ORDER BY o.id DESC), '[]'::jsonb)
+                      FROM speaker_outreach o JOIN speakers sp ON sp.id = o.speaker_id),
+        'budget', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                          'id', b.id, 'mishmar_id', b.mishmar_id, 'expense_type', b.expense_type,
+                          'description', b.description, 'actual_cost', b.actual_cost)
+                        ORDER BY b.mishmar_id, b.id), '[]'::jsonb)
+                     FROM budget b))
+$$;
+
+-- The shared speaker index (app.show_speaker_index), for every linked trainee
+-- and the instructor. The contact details stored on the index are shown to
+-- all of them — the instructor's decision (14.12.2026), as the Streamlit index
+-- always did. Never an e-mail of a trainee, never a candidate's phone
+-- (lesson_speakers.phone stays with the pair of that evening), never who wrote
+-- a feedback row. «Taught here» and the feedback are matched to a person by
+-- the name without its title, gershayim folded — the index's own rule — and a
+-- panel's line is read as its people.
+CREATE OR REPLACE FUNCTION v2_private.speakers_of(p_viewer text)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+    WITH taught AS (
+        SELECT v2_private.norm_name((v2_private.split_title(p.person)).name) AS k,
+               jsonb_agg(jsonb_build_object('mishmar_id', l.mishmar_id, 'title', l.title)
+                         ORDER BY l.mishmar_id, l.slot_order, l.id) AS rows
+          FROM lessons l
+          CROSS JOIN LATERAL unnest(string_to_array(l.speaker_name, ' · ')) AS p(person)
+         WHERE v2_private.pystrip(p.person) <> ''
+         GROUP BY 1
+    ), heard AS (
+        SELECT v2_private.norm_name((v2_private.split_title(p.person)).name) AS k,
+               jsonb_agg(jsonb_build_object('mishmar_id', f.mishmar_id, 'lesson_title', f.lesson_title,
+                                            'rating', f.rating, 'what_worked', f.what_worked,
+                                            'what_didnt', f.what_didnt)
+                         ORDER BY f.id DESC) AS rows
+          FROM feedback f
+          CROSS JOIN LATERAL unnest(string_to_array(f.speaker_name, ' · ')) AS p(person)
+         WHERE v2_private.pystrip(p.person) <> ''
+         GROUP BY 1
+    ), asked AS (
+        SELECT o.speaker_id,
+               jsonb_agg(jsonb_build_object('status', o.status, 'mishmar_id', o.mishmar_id,
+                                            'student_name', st.name, 'note', o.note,
+                                            'created_at', o.created_at)
+                         ORDER BY o.id DESC) AS rows
+          FROM speaker_outreach o LEFT JOIN students st ON st.id = o.student_id
+         GROUP BY o.speaker_id
+    )
+    SELECT jsonb_build_object(
+        'status', 'ok',
+        'as_of', to_char(current_date, 'YYYY-MM-DD'),
+        'viewer', p_viewer,
+        'speakers', (
+            SELECT coalesce(jsonb_agg(jsonb_build_object(
+                       'id', s.id, 'name', s.name, 'title', s.title,
+                       'expertise_topics', s.expertise_topics,
+                       'domains', to_jsonb(v2_private.classify_domains(s.expertise_topics, s.lesson_fit, s.notes)),
+                       'lesson_fit', s.lesson_fit, 'region', s.region, 'contact', s.contact,
+                       'notes', s.notes, 'verification_url', s.verification_url,
+                       'journal', coalesce(a.rows, '[]'::jsonb),
+                       'taught', coalesce(t.rows, '[]'::jsonb),
+                       'feedback', coalesce(h.rows, '[]'::jsonb))
+                     -- dm.get_speakers_with_status: the approached first, then by name
+                     ORDER BY (a.rows IS NULL), s.name COLLATE "C", s.id), '[]'::jsonb)
+              FROM speakers s
+              LEFT JOIN asked a ON a.speaker_id = s.id
+              LEFT JOIN taught t ON t.k = v2_private.norm_name((v2_private.split_title(s.name)).name)
+              LEFT JOIN heard h ON h.k = v2_private.norm_name((v2_private.split_title(s.name)).name))
+    )
+$$;
+
 -- Nothing in v2_private is anyone's but the owner's. Postgres hands EXECUTE on
 -- a new function to PUBLIC; take it back from every function here, each run.
 DO $$
@@ -1269,7 +1450,7 @@ STABLE
 SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $$
-    SELECT jsonb_build_object('ok', true, 'v2', 1)
+    SELECT jsonb_build_object('ok', true, 'v2', 2)
 $$;
 
 CREATE OR REPLACE FUNCTION public.v2_my_home()
@@ -1288,8 +1469,9 @@ BEGIN
     ELSIF c.status = 'instructor' THEN
         -- no evenings of their own: the trainees to look at (v2_home_as) —
         -- names and ids — and every evening of the season, each a door to its
-        -- workfile, where the instructor may write (v2_private.may_touch)
-        RETURN jsonb_build_object(
+        -- workfile, where the instructor may write (v2_private.may_touch); and
+        -- the dashboard over them (v2_private.dashboard_of)
+        RETURN v2_private.dashboard_of() || jsonb_build_object(
             'status', 'instructor',
             'v2', (public.v2_ping() ->> 'v2')::integer,
             'as_of', to_char(current_date, 'YYYY-MM-DD'),
@@ -1302,6 +1484,10 @@ BEGIN
                                       'id', m.id, 'gregorian_date', m.gregorian_date,
                                       'hebrew_date', m.hebrew_date, 'mishmar_type', m.mishmar_type,
                                       'topic', m.topic, 'is_staff_built', m.is_staff_built,
+                                      'start_time', m.start_time,
+                                      -- v_mishmar_budget's budget_used
+                                      'budget_used', (SELECT coalesce(sum(b.actual_cost), 0)
+                                                        FROM budget b WHERE b.mishmar_id = m.id),
                                       'owners', (SELECT coalesce(jsonb_agg(s.name ORDER BY s.name), '[]'::jsonb)
                                                    FROM assignments a JOIN students s ON s.id = a.student_id
                                                   WHERE a.mishmar_id = m.id))
@@ -2373,6 +2559,120 @@ END
 $$;
 
 
+-- ---- stage 3 of leaving Streamlit
+
+-- «👥 מאגר המרצים» — the shared index (v2_private.speakers_of), for every
+-- linked trainee and the instructor.
+CREATE OR REPLACE FUNCTION public.v2_speakers()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    c record;
+BEGIN
+    SELECT * INTO c FROM v2_private.caller();
+    IF c.status NOT IN ('ok', 'instructor') THEN
+        -- not_linked included: the index is the programme's, not the public's
+        RETURN jsonb_build_object('status', c.status);
+    END IF;
+    RETURN v2_private.speakers_of(CASE WHEN c.status = 'instructor' THEN 'instructor' ELSE 'trainee' END);
+END
+$$;
+
+-- «🕗 שעת ההתחלה של הערב» — the instructor only, as on the Streamlit
+-- dashboard (app._save_start_time_clicked): the evenings given, one hour. TWIN
+-- of dm.set_mishmar_start_time for each: «HH:MM» or refused — never a silent
+-- 20:00 — then the whole clock of that evening reflows (recompute_times).
+CREATE OR REPLACE FUNCTION public.v2_set_start_time(p_mishmar_ids integer[], p_hhmm text)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    c     record;
+    -- dm._RE_HHMM, ASCII digits (the site offers quarter hours from a list)
+    hm    text[] := regexp_match(v2_private.pystrip(p_hhmm), '^([01]?[0-9]|2[0-3]):([0-5][0-9])$');
+    stamp text;
+    mid   integer;
+    saved integer[] := '{}';
+BEGIN
+    SELECT * INTO c FROM v2_private.caller();
+    IF c.status IN ('signed_out', 'wrong_provider') THEN
+        RETURN jsonb_build_object('status', c.status);
+    ELSIF c.status <> 'instructor' THEN
+        RETURN jsonb_build_object('status', 'forbidden');
+    END IF;
+    IF hm IS NULL THEN
+        RETURN jsonb_build_object('status', 'invalid_time');
+    END IF;
+    stamp := lpad(hm[1]::integer::text, 2, '0') || ':' || hm[2];
+    FOREACH mid IN ARRAY coalesce(p_mishmar_ids, '{}') LOOP
+        CONTINUE WHEN NOT EXISTS (SELECT 1 FROM mishmarim m WHERE m.id = mid);
+        PERFORM pg_advisory_xact_lock(hashtext('v2_evening'), mid);
+        UPDATE mishmarim SET start_time = stamp WHERE id = mid;
+        PERFORM v2_private.recompute_times(mid);
+        saved := saved || mid;
+    END LOOP;
+    RETURN jsonb_build_object('status', 'ok', 'stamp', stamp, 'saved', to_jsonb(saved));
+END
+$$;
+
+-- «⚠️ איפוס המשמר» — the pair of the evening or the instructor. TWIN of
+-- dm.reset_mishmar + reseed_mishmar_tasks: the evening's own rows go — slots
+-- (their people with them), tasks, budget, feedback, logistics — the topic and
+-- the invitation are cleared, and the uniform task template comes back, dated
+-- from the evening's date. The outreach journal stays: it is every pair's
+-- memory of who was approached, not this evening's.
+CREATE OR REPLACE FUNCTION public.v2_reset_evening(p_mishmar_id integer)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    w         record;
+    n_lessons integer;
+    n_tasks   integer;
+    n_budget  integer;
+    n_fb      integer;
+    n_logi    integer;
+    n_back    integer;
+BEGIN
+    SELECT * INTO w FROM v2_private.may_write(p_mishmar_id);
+    IF w.status <> 'ok' THEN
+        RETURN jsonb_build_object('status', w.status);
+    END IF;
+    -- dm's order: the slots first (lesson_speakers cascade, a task's lesson_id
+    -- and a feedback row's go NULL), then the rest
+    DELETE FROM lessons WHERE mishmar_id = p_mishmar_id;
+    GET DIAGNOSTICS n_lessons = ROW_COUNT;
+    DELETE FROM tasks WHERE mishmar_id = p_mishmar_id;
+    GET DIAGNOSTICS n_tasks = ROW_COUNT;
+    DELETE FROM budget WHERE mishmar_id = p_mishmar_id;
+    GET DIAGNOSTICS n_budget = ROW_COUNT;
+    DELETE FROM feedback WHERE mishmar_id = p_mishmar_id;
+    GET DIAGNOSTICS n_fb = ROW_COUNT;
+    DELETE FROM logistics_items WHERE mishmar_id = p_mishmar_id;
+    GET DIAGNOSTICS n_logi = ROW_COUNT;
+    UPDATE mishmarim SET topic = NULL, invitation_text = NULL, invitation_url = NULL WHERE id = p_mishmar_id;
+    INSERT INTO tasks (mishmar_id, task_description, status, category, due_date)
+    SELECT p_mishmar_id, t.task_description, 'TO DO', t.category, v2_private.due_date(m.gregorian_date, t.category)
+      FROM v2_private.task_template() t JOIN mishmarim m ON m.id = p_mishmar_id
+     ORDER BY t.ord;
+    GET DIAGNOSTICS n_back = ROW_COUNT;
+    RETURN v2_private.answer(p_mishmar_id, jsonb_build_object(
+        'lessons', n_lessons, 'tasks', n_tasks, 'budget', n_budget, 'feedback', n_fb,
+        'logistics', n_logi, 'tasks_restored', n_back));
+END
+$$;
+
+
 -- Postgres grants EXECUTE on a new function to PUBLIC, and Supabase's default
 -- privileges hand it to anon and authenticated as well: take it back from all
 -- of them, then give each door to the signed-in role only. THE list of doors —
@@ -2406,7 +2706,10 @@ BEGIN
         'public.v2_add_budget(integer, jsonb)',
         'public.v2_delete_budget(bigint)',
         'public.v2_accounts()',
-        'public.v2_link_account(integer, text)'
+        'public.v2_link_account(integer, text)',
+        'public.v2_speakers()',
+        'public.v2_set_start_time(integer[], text)',
+        'public.v2_reset_evening(integer)'
     ] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', door);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated, service_role', door);

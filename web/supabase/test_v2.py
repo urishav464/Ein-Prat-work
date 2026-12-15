@@ -3,6 +3,8 @@
     python3 scripts/harness/db.py up
     python3 web/supabase/test_v2.py [--on N] [--export web/src/demo.json]
                                     [--export-workfile web/src/demo_workfile.json]
+                                    [--export-dashboard web/src/demo_dashboard.json]
+                                    [--export-speakers web/src/demo_speakers.json]
 
 Builds a throwaway copy of the fixture (`db.py fresh v2test`), gives it the
 grants a Supabase project hands out by itself — every table, sequence and new
@@ -58,19 +60,38 @@ address, and checks, as the roles Supabase gives a browser:
         on a slot's people, no e-mail / contact); a status → one journal line
         in the trainee's name; removed → gone. What the doors write is
         test_v2_structure.py's: step for step against data_manager
+  stage 3 of leaving Streamlit
+    v2_speakers() — every linked trainee and the instructor: every speaker,
+        the index's contact (the instructor's decision, 14.12.2026), the
+        journal with who asked, what they taught (a titled name on a panel
+        slot still found), the feedback without who wrote it; no e-mail,
+        phone, student_id or task details; domains = dm.classify_domains;
+        anon, signed out, e-mail sign-up, unknown address → refused
+    the instructor's v2_my_home() carries the season's dashboard — every
+        task, slot, journal line and budget line, no note or trainee id —
+        and a trainee's answer has not gained a key
+    v2_set_start_time(ids, HH:MM) — the instructor only; '25:00', '8:5', ''
+        refused; ' 8:05 ' → «08:05» and the slots reflowed from it
+    v2_reset_evening(evening) — the pair or the instructor; another pair's
+        evening, a missing one, anon … refused. The evening empties, the
+        template's tasks come back with dm's due dates, the journal stays
   the twins
     every needle of dm._CATEGORY_RULES and every task text in the fixture
     classifies the same in SQL; every category × date gets the same due date
   the catalog
     anon / authenticated hold no privilege on any table, view or sequence in
-    `public`; EXECUTE on exactly the sixteen doors, for `authenticated` only;
-    and no way into `v2_private`, the schema behind them
+    `public`; EXECUTE on exactly the twenty-nine doors, for `authenticated`
+    only, and on v2_ping for `anon` too; and no way into `v2_private`, the
+    schema behind them
 
 `--on N` picks a trainee of evening N. `--export PATH` writes the «ok» answer,
 names replaced by placeholders, as the front end's demo data, and
 `--export-workfile PATH` that trainee's workfile of evening N the same way —
 every person's name and phone replaced, links, notes and task details
-dropped. Prints one JSON line; exit 1 on any failed check."""
+dropped. `--export-dashboard PATH` writes the instructor's home and
+`--export-speakers PATH` the index the same way, for check_ui.py — names,
+contacts, notes and who asked replaced. Prints one JSON line; exit 1 on any
+failed check."""
 import json
 import subprocess
 import sys
@@ -141,12 +162,15 @@ EXPECTED_LEAKS = [["function", "public.v2_accounts", "authenticated"],
                   ["function", "public.v2_ping", "authenticated"],
                   ["function", "public.v2_remove_person", "authenticated"],
                   ["function", "public.v2_reopen_slot", "authenticated"],
+                  ["function", "public.v2_reset_evening", "authenticated"],
                   ["function", "public.v2_save_slot", "authenticated"],
                   ["function", "public.v2_set_invitation", "authenticated"],
                   ["function", "public.v2_set_logistics_done", "authenticated"],
                   ["function", "public.v2_set_person_status", "authenticated"],
+                  ["function", "public.v2_set_start_time", "authenticated"],
                   ["function", "public.v2_set_task_status", "authenticated"],
                   ["function", "public.v2_set_topic", "authenticated"],
+                  ["function", "public.v2_speakers", "authenticated"],
                   ["function", "public.v2_workfile", "authenticated"]]
 INSTRUCTOR = "instructor.test@example.org"
 
@@ -181,6 +205,8 @@ def main(argv: list[str]) -> int:
     import data_manager as dm          # the twins are checked against the real rules
     export = argv[argv.index("--export") + 1] if "--export" in argv else None
     export_wf = argv[argv.index("--export-workfile") + 1] if "--export-workfile" in argv else None
+    export_dash = argv[argv.index("--export-dashboard") + 1] if "--export-dashboard" in argv else None
+    export_sp = argv[argv.index("--export-speakers") + 1] if "--export-speakers" in argv else None
     conn = psycopg2.connect(dsn_for("v2test"))
     conn.autocommit = True
     cur = conn.cursor()
@@ -920,6 +946,167 @@ def main(argv: list[str]) -> int:
         checks["schema 10: an address not in lower case is refused by the database"] = True
     cur.execute("DELETE FROM auth.users")
 
+    # ---- stage 3 of leaving Streamlit: the speaker index, the dashboard, the
+    # start time, a reset
+    stranger = {"email": "someone@example.org", **GOOGLE}
+    cur.execute("RESET ROLE")
+    # a person the index must assemble: their contact, an approach with a note
+    # in the trainee's name, a slot they taught under a title and inside a
+    # panel's line, a feedback row whose writer must not come back
+    cur.execute("""INSERT INTO speakers (name, contact, expertise_topics, source_type)
+                   VALUES ('בודק המאגר', '050-0000000', 'הלכה', 'manual') RETURNING id""")
+    sp_id = cur.fetchone()[0]
+    cur.execute("""INSERT INTO speaker_outreach (speaker_id, mishmar_id, student_id, status, note)
+                   VALUES (%s, %s, %s, '📩 נשלחה פנייה', 'הערה לבדיקה')""", (sp_id, wf_mid, me_id))
+    cur.execute("""INSERT INTO lessons (mishmar_id, slot_order, title, speaker_name)
+                   VALUES (%s, 90, 'מקטע המאגר', 'ד״ר בודק המאגר · מישהו אחר') RETURNING id""", (other_mid,))
+    sp_lesson = cur.fetchone()[0]
+    cur.execute("""INSERT INTO feedback (mishmar_id, student_id, speaker_name, lesson_title, rating, what_worked)
+                   VALUES (%s, %s, 'ד״ר בודק המאגר · מישהו אחר', 'מקטע המאגר', 5, 'עבד') RETURNING id""", (other_mid, other_id))
+    sp_fb = cur.fetchone()[0]
+    idx = lambda claims, role="authenticated": call(role, claims, "SELECT public.v2_speakers()")
+    got = idx(trainee)
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT count(*) FROM speakers")
+    n_speakers = cur.fetchone()[0]
+    speakers = (got or {}).get("speakers", [])
+    by_id = {s["id"]: s for s in speakers}
+    me_sp = by_id.get(sp_id, {})
+    checks["speakers: a trainee → every person in the index, as «trainee»"] = \
+        (got or {}).get("status") == "ok" and got.get("viewer") == "trainee" and len(speakers) == n_speakers
+    checks["speakers: the contact on the index is shown (the instructor's decision, 14.12.2026)"] = \
+        me_sp.get("contact") == "050-0000000"
+    checks["speakers: no e-mail, no candidate's phone, no feedback writer, no task details anywhere"] = \
+        bool(speakers) and not (keys_in(got) & {"email", "phone", "student_id", "details"})
+    checks["speakers: the journal in the trainee's name, with its note"] = \
+        [(j["status"], j["mishmar_id"], j["student_name"], j["note"]) for j in me_sp.get("journal", [])] == \
+        [("📩 נשלחה פנייה", wf_mid, me_name, "הערה לבדיקה")]
+    checks["speakers: «taught here» found under a title and inside a panel's line"] = \
+        me_sp.get("taught") == [{"mishmar_id": other_mid, "title": "מקטע המאגר"}]
+    checks["speakers: the feedback, without who wrote it"] = \
+        [(f["rating"], f["what_worked"], f["lesson_title"]) for f in me_sp.get("feedback", [])] == \
+        [(5, "עבד", "מקטע המאגר")]
+    order = [(not s["journal"], [ord(ch) for ch in s["name"]], s["id"]) for s in speakers]
+    checks["speakers: the approached first, then by name (dm.get_speakers_with_status)"] = order == sorted(order)
+    cur.execute("SELECT id, expertise_topics, lesson_fit, notes FROM speakers")
+    wrong_dom = [i for i, t, f, n in cur.fetchall()
+                 if by_id.get(i, {}).get("domains") != dm.classify_domains(t, f, n)]
+    checks["speakers: every person's domains = dm.classify_domains"] = bool(speakers) and not wrong_dom
+    inst_idx = idx(boss)
+    checks["speakers: the instructor → the same index, as «instructor»"] = \
+        (inst_idx or {}).get("viewer") == "instructor" and inst_idx.get("speakers") == speakers
+    checks["speakers: anon / signed out / e-mail sign-up / unknown address → refused, nothing listed"] = \
+        idx(trainee, role="anon") == "denied" \
+        and idx(None) == {"status": "signed_out"} \
+        and idx({"email": EMAIL, "app_metadata": {"provider": "email"}}) == {"status": "wrong_provider"} \
+        and idx(stranger) == {"status": "not_linked"}
+    speakers_answer = got
+
+    # the dashboard rides on the instructor's home; the trainee's home is as it was
+    dash = call("authenticated", boss)
+    cur.execute("RESET ROLE")
+    counts = {}
+    for table in ("tasks", "lessons", "speaker_outreach", "budget"):
+        cur.execute(f"SELECT count(*) FROM {table}")
+        counts[table] = cur.fetchone()[0]
+    checks["dashboard: the instructor's home carries every task, slot, approach and budget line"] = \
+        isinstance(dash, dict) and len(dash.get("tasks", [])) == counts["tasks"] \
+        and len(dash.get("slots", [])) == counts["lessons"] \
+        and len(dash.get("journal", [])) == counts["speaker_outreach"] \
+        and len(dash.get("budget", [])) == counts["budget"] \
+        and all({"start_time", "budget_used"} <= set(m) for m in dash.get("mishmarim", []))
+    checks["dashboard: no phone, contact, e-mail, note, details or trainee in it"] = \
+        isinstance(dash, dict) and not (keys_in(dash) & (FORBIDDEN_KEYS | {"note", "student_id", "student_name"}))
+    home = call("authenticated", trainee)
+    checks["dashboard: the trainee's home is unchanged (no season data in it)"] = \
+        set(home or {}) == {"status", "as_of", "me", "mishmarim", "tasks", "v2"} \
+        and all(set(m) == {"id", "gregorian_date", "hebrew_date", "mishmar_type", "topic", "is_staff_built",
+                           "owners"} for m in home["mishmarim"])
+    dashboard_answer = dash
+
+    # the start time: the instructor only, «HH:MM» or refused, the slots reflowed
+    st_call = lambda claims, mids, hhmm, role="authenticated": call(
+        role, claims, "SELECT public.v2_set_start_time(%s::int[], %s)", (mids, hhmm))
+    st_refused = {
+        "anon": st_call(boss, [wf_mid], "19:30", role="anon") == "denied",
+        "signed out": st_call(None, [wf_mid], "19:30") == {"status": "signed_out"},
+        "a trainee, on their own evening": st_call(trainee, [wf_mid], "19:30") == {"status": "forbidden"},
+        "unknown address": st_call(stranger, [wf_mid], "19:30") == {"status": "forbidden"},
+        "25:00": st_call(boss, [wf_mid], "25:00") == {"status": "invalid_time"},
+        "8:5": st_call(boss, [wf_mid], "8:5") == {"status": "invalid_time"},
+        "empty": st_call(boss, [wf_mid], "") == {"status": "invalid_time"},
+    }
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT start_time FROM mishmarim WHERE id = %s", (wf_mid,))
+    checks["start time: anon / signed out / a trainee / unknown / a bad hour → refused, unchanged"] = \
+        all(st_refused.values()) and cur.fetchone()[0] in (None, "", "20:00")
+    if not all(st_refused.values()):
+        checks[f"start time refusals that failed: {[k for k, v in st_refused.items() if not v]}"] = False
+    res = st_call(boss, [wf_mid, other_mid, 2_000_000], " 8:05 ")
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT id, start_time FROM mishmarim WHERE id IN (%s, %s) ORDER BY id", (wf_mid, other_mid))
+    stamps = dict(cur.fetchall())
+    cur.execute("""SELECT start_time FROM lessons WHERE mishmar_id = %s ORDER BY slot_order LIMIT 1""", (wf_mid,))
+    first = (cur.fetchone() or [None])[0]
+    checks["start time: the instructor → «08:05» on both evenings, the first slot reflowed, a missing one skipped"] = \
+        res == {"status": "ok", "stamp": "08:05", "saved": [wf_mid, other_mid]} \
+        and set(stamps.values()) == {"08:05"} and first == "08:05"
+    st_call(boss, [wf_mid, other_mid], "20:00")
+
+    # a reset: the pair of the evening or the instructor; the journal stays
+    cur.execute("RESET ROLE")
+    reset_mid = next(m for m in my_mids if m != wf_mid)
+    cur.execute("INSERT INTO logistics_items (mishmar_id, kind, label) VALUES (%s, 'כיבוד', 'עוגה')", (reset_mid,))
+    cur.execute("INSERT INTO budget (mishmar_id, expense_type, description, actual_cost) VALUES (%s, 'כיבוד', 'כיבוד', 50)",
+                (reset_mid,))
+    cur.execute("INSERT INTO lessons (mishmar_id, slot_order, title) VALUES (%s, 1, 'מקטע לאיפוס')", (reset_mid,))
+    cur.execute("UPDATE mishmarim SET topic = 'נושא לאיפוס', invitation_url = 'https://example.org/x.png' WHERE id = %s",
+                (reset_mid,))
+    cur.execute("INSERT INTO speaker_outreach (speaker_id, mishmar_id, student_id, status) VALUES (%s, %s, %s, '⬜ לא פנינו')",
+                (sp_id, reset_mid, me_id))
+    cur.execute("SELECT count(*) FROM speaker_outreach")
+    journal_before = cur.fetchone()[0]
+    rs = lambda claims, mid, role="authenticated": call(role, claims, "SELECT public.v2_reset_evening(%s)", (mid,))
+    rs_refused = {
+        "anon": rs(trainee, reset_mid, role="anon") == "denied",
+        "signed out": rs(None, reset_mid) == {"status": "signed_out"},
+        "e-mail sign-up": rs({"email": EMAIL, "app_metadata": {"provider": "email"}}, reset_mid)
+                          == {"status": "wrong_provider"},
+        "unknown address": rs(stranger, reset_mid) == {"status": "not_linked"},
+        "a trainee, another pair's evening": rs(trainee, other_mid) == {"status": "forbidden"},
+        "the instructor, a missing evening": rs(boss, 2_000_000) == {"status": "forbidden"},
+    }
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT topic FROM mishmarim WHERE id = %s", (reset_mid,))
+    checks["reset: anon / signed out / e-mail / unknown / another pair's / a missing evening → refused, untouched"] = \
+        all(rs_refused.values()) and cur.fetchone()[0] == "נושא לאיפוס"
+    if not all(rs_refused.values()):
+        checks[f"reset refusals that failed: {[k for k, v in rs_refused.items() if not v]}"] = False
+    res = rs(trainee, reset_mid)
+    w = (res or {}).get("workfile") or {}
+    template = [(c, t) for c, t in dm.DEFAULT_TASK_TEMPLATE]
+    cur.execute("RESET ROLE")
+    cur.execute("SELECT count(*) FROM speaker_outreach")
+    checks["reset: the pair → the evening is empty, its topic and invitation cleared, the template back"] = \
+        (res or {}).get("status") == "ok" and w.get("viewer") == "trainee" \
+        and w["mishmar"]["topic"] is None and w["mishmar"]["invitation_url"] is None \
+        and w["lessons"] == [] and w["logistics"] == [] and w["budget"] == [] and w["feedback"] == [] \
+        and [(t["category"], t["task_description"]) for t in w["tasks"]] == template \
+        and all(t["status"] == "TO DO" and t["due_date"] == dm.compute_due_date(w["mishmar"]["gregorian_date"],
+                                                                               t["category"])
+                for t in w["tasks"]) \
+        and res["result"]["tasks_restored"] == len(template) and res["result"]["logistics"] == 1 \
+        and res["result"]["budget"] == 1 and res["result"]["lessons"] >= 1
+    checks["reset: the outreach journal is untouched"] = cur.fetchone()[0] == journal_before
+    res = rs(boss, reset_mid)
+    checks["reset: the instructor → ok on a pair's evening, the answer is the instructor's view"] = \
+        (res or {}).get("status") == "ok" and res["workfile"]["viewer"] == "instructor" \
+        and res["result"]["tasks"] == len(template) and res["result"]["tasks_restored"] == len(template)
+    cur.execute("RESET ROLE")
+    cur.execute("DELETE FROM feedback WHERE id = %s", (sp_fb,))
+    cur.execute("DELETE FROM lessons WHERE id = %s", (sp_lesson,))
+    cur.execute("DELETE FROM speakers WHERE id = %s", (sp_id,))   # its journal cascades
+
     # ---- the twins: the SQL copies of dm's rules must give the same answers
     cur.execute("RESET ROLE")
     texts = [n for _, needles in dm._CATEGORY_RULES for n in needles]
@@ -973,7 +1160,9 @@ def main(argv: list[str]) -> int:
                   "SELECT v2_private.record_outreach('✅ סגור', 'x', 1, 1)",
                   "SELECT v2_private.set_instructor_email('x@example.org')",
                   "SELECT v2_private.close_past_tasks(current_date)",
-                  f"SELECT v2_private.accounts_of({me_id})"):
+                  f"SELECT v2_private.accounts_of({me_id})",
+                  "SELECT v2_private.speakers_of('trainee')", "SELECT v2_private.dashboard_of()",
+                  "SELECT v2_private.classify_domains('x', 'y', 'z')"):
         name = inner.split("v2_private.")[1].split("(")[0]
         cur.execute("SET ROLE authenticated")
         try:
@@ -985,7 +1174,7 @@ def main(argv: list[str]) -> int:
             cur.execute("RESET ROLE")
     cur.execute(LEAKS)
     leaks = [list(r) for r in cur.fetchall()]
-    checks["catalog: only the twenty-six doors, only for authenticated — and v2_ping for anon too"] = leaks == EXPECTED_LEAKS
+    checks["catalog: only the twenty-nine doors, only for authenticated — and v2_ping for anon too"] = leaks == EXPECTED_LEAKS
 
     if export and checks.get("linked address → ok (case-insensitive)"):
         # placeholders for people: the demo must not carry real names
@@ -1047,6 +1236,57 @@ def main(argv: list[str]) -> int:
             if past and "משוב" not in t["task_description"]:
                 t["status"] = "DONE"
         Path(export_wf).write_text(json.dumps(demo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+    if export_dash and isinstance(dashboard_answer, dict):
+        # the instructor's dashboard as check_ui.py serves it: every person's
+        # name a placeholder — the trainees, the pairs, the speakers on slots
+        # and in the journal
+        demo = json.loads(json.dumps(dashboard_answer, ensure_ascii=False))
+        trainees = {t["name"]: f"חניך/ה {i + 1}" for i, t in enumerate(demo["trainees"])}
+        demo["me"]["name"] = "מדריך/ה לדוגמה"
+        for t in demo["trainees"]:
+            t["name"] = trainees[t["name"]]
+        for m in demo["mishmarim"]:
+            m["owners"] = [trainees.get(n, n) for n in m["owners"]]
+        people: dict[str, str] = {}
+
+        def person(n: str) -> str:
+            return people.setdefault(n, f"מרצה {len(people) + 1}")
+
+        for l in demo["slots"]:
+            if l.get("speaker_name"):
+                l["speaker_name"] = " · ".join(person(n) for n in l["speaker_name"].split(" · "))
+        for j in demo["journal"]:
+            j["name"] = person(j["name"])
+        for b in demo["budget"]:
+            b["description"] = person(b["description"]) if b["expense_type"] == "מרצה" else b["description"]
+        # a task's or a slot's text can carry a name too — students_tasks.md
+        # has «קבלת פני <a staff member> והבוגרים»
+        import re
+        swap = {**trainees, **people}
+        for row, key in [*((t, "task_description") for t in demo["tasks"]), *((l, "title") for l in demo["slots"])]:
+            text = re.sub(r"קבלת פני .+? והבוגרים", "קבלת פני הבוגרים", row.get(key) or "")
+            for real, fake in swap.items():
+                text = text.replace(real, fake)
+            row[key] = text if row.get(key) is not None else None
+        Path(export_dash).write_text(json.dumps(demo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+    if export_sp and isinstance(speakers_answer, dict):
+        # the index as check_ui.py serves it: names, contacts, notes and the
+        # trainees replaced; topics, domains and the shape kept
+        demo = json.loads(json.dumps(speakers_answer, ensure_ascii=False))
+        for i, s in enumerate(demo["speakers"]):
+            s["name"] = f"מרצה {i + 1}"
+            s["contact"] = f"050-00000{i:02d}" if s.get("contact") else None
+            s["notes"] = None
+            s["verification_url"] = None
+            for j in s["journal"]:
+                j["student_name"] = "חניך/ה לדוגמה" if j.get("student_name") else None
+                j["note"] = None
+            for f in s["feedback"]:
+                f["what_worked"] = "מה שעבד, לדוגמה" if f.get("what_worked") else None
+                f["what_didnt"] = None
+        Path(export_sp).write_text(json.dumps(demo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     print(json.dumps({"ok": all(checks.values()), "checks": checks,
                       "public_role_privileges": leaks,

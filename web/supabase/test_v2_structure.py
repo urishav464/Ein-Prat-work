@@ -38,10 +38,21 @@ generated, details, owner) — and the same index and journal.
                        refreshments only above 0, a line taken back) — each
                        door against what app._save_feedback_clicked /
                        _save_budget_clicked / the logistics panel write
+  stage 3              the index's domains (v2_private.classify_domains vs
+                       dm.classify_domains on every speaker, every needle in
+                       each field and in its gershayim form), the evenings'
+                       start time (v2_set_start_time vs
+                       app._save_start_time_clicked: one, a list, one without
+                       slots, the bad stamps — every hour and slot after) and
+                       «⚠️ איפוס המשמר» (v2_reset_evening vs dm.reset_mishmar,
+                       by the pair and by the instructor, and inside the
+                       random walks — the journal never touched)
 
 After every step the slots' names agree too (dm.slot_names vs
 v2_private.slot_names — the feedback's key), two lessons of one title among
-them. Seven planted bugs in the 2ג doors and names, each caught (--sql).
+them. Seven planted bugs in the 2ג doors and names, each caught (--sql), and
+four in stage 3's: a reset that deletes the journal, a word of the template
+changed, a start time saved without the slots reflowed, a needle missing.
 
 Prints one JSON line; exit 1 on the first step where the two differ."""
 import json
@@ -87,6 +98,7 @@ COVERAGE = {
     ("set_status", "ok"), ("set_status", "invalid_status"), ("set_status", "invalid"),
     ("set_status", "closed"),
     ("remove_person", "ok"), ("remove_person", "closed"),
+    ("reset", "ok"),
 }
 
 
@@ -253,12 +265,16 @@ def main(argv: list[str]) -> int:
             return "closed" if closed else "ok"
         if kind == "remove_person":
             return "closed" if closed else "ok"
+        if kind == "reset":
+            return "ok"                       # the walks' evenings are the trainee's own
         raise ValueError(kind)
 
     def reference(op: dict) -> dict:
         """What the Streamlit callbacks write for this step, then the sync."""
         kind = op["op"]
         res: dict = {}
+        if kind == "reset":                                                # app._reset_dialog — no sync
+            return dm.reset_mishmar(op["mid"])
         if kind == "set_topic":
             mid = op["mid"]
             closing = not (dm.get_mishmar(mid) or {}).get("topic")
@@ -375,6 +391,8 @@ def main(argv: list[str]) -> int:
             return door("v2_set_person_status", sq_ids["person"], op["status"])
         if kind == "remove_person":
             return door("v2_remove_person", sq_ids["person"])
+        if kind == "reset":
+            return door("v2_reset_evening", op["mid"])
         raise ValueError(kind)
 
     # ---- positions ↔ ids, and the snapshot both copies must agree on
@@ -483,7 +501,11 @@ def main(argv: list[str]) -> int:
             total = {k: sum(s_.get(k, 0) for s_ in syncs) for k in ("created", "removed", "adopted",
                                                                        "completed", "renamed")}
             door_res = got.get("result") or {}
-            if door_res.get("sync") != total:
+            if op["op"] == "reset":
+                if res != door_res or syncs:
+                    fail.update(entry, why="the reset's counts differ", python=res, sql=door_res)
+                    return False
+            elif door_res.get("sync") != total:
                 fail.update(entry, why="sync counts differ", python=total, sql=door_res.get("sync"))
                 return False
             for k in ("closed", "removed", "logged", "tasks"):
@@ -715,8 +737,10 @@ def main(argv: list[str]) -> int:
         mid = rnd.choice(mids)
         n_slots = len(slot_ids(pc, mid))
         kind = rnd.choices(["add_person", "set_status", "edit_person", "remove_person", "save_slot",
-                            "add_slot", "delete_slot", "reopen", "set_topic"],
-                           weights=[26, 16, 10, 8, 15, 8, 6, 6, 5])[0]
+                            "add_slot", "delete_slot", "reopen", "set_topic", "reset"],
+                           weights=[26, 16, 10, 8, 15, 8, 6, 6, 5, 1])[0]
+        if kind == "reset":
+            return {"op": kind, "mid": mid}
         i = rnd.randrange(max(n_slots, 1)) if rnd.random() < 0.97 else n_slots + 3
         j = rnd.randrange(4)
         if kind == "add_person":
@@ -1085,6 +1109,111 @@ def main(argv: list[str]) -> int:
     closed_any = sum(e["python"]["closed"] for e in close_log)
     checks["the nightly close: the same evenings, tasks and marks as dm on every day, a reopened task left "
            "open, a postponed evening closed again"] = not fail and len(close_log) == 10 and closed_any > 0
+
+    # ---- stage 3 of leaving Streamlit: the index's domains, the evening's
+    # start time and «⚠️ איפוס המשמר» — each against its dm original
+    sc.execute("SELECT name, needles FROM v2_private.speaker_domains() ORDER BY ord")
+    checks["stage 3: v2_private.speaker_domains() is dm.SPEAKER_DOMAINS, needle for needle"] = \
+        [(r[0], tuple(r[1])) for r in sc.fetchall()] == [(n, tuple(nd)) for n, nd in dm.SPEAKER_DOMAINS]
+    sc.execute("SELECT category, task_description FROM v2_private.task_template() ORDER BY ord")
+    checks["stage 3: v2_private.task_template() is dm.DEFAULT_TASK_TEMPLATE"] = \
+        sc.fetchall() == list(dm.DEFAULT_TASK_TEMPLATE)
+
+    # the domains: every speaker of the index, every needle alone in each of
+    # the three fields and in its gershayim form, a needle inside a word, one
+    # split across two fields, blanks and Unicode spaces
+    pc.execute("SELECT expertise_topics, lesson_fit, notes FROM speakers ORDER BY id")
+    texts = [tuple(r) for r in pc.fetchall()]
+    for _, needles in dm.SPEAKER_DOMAINS:
+        for n in needles:
+            for form in {n, n.replace('"', "״").replace("'", "׳")}:
+                texts += [(form, None, None), (None, form, None), (None, None, f"מועמד: ב{form}ות")]
+    texts += [(None, None, None), ("", "  ", "\u00a0"), ("מחשבת", "ישראל", None), ("\u00a0הלכה\u00a0", None, None),
+              ("רמב״ם ותנ״ך", "בודהיזם", "שואה ושירה"), ("פילוסופיה יהודית", None, None)]
+    domain_diff = []
+    for a, b, c in texts:
+        want = dm.classify_domains(a, b, c)
+        sc.execute("SELECT v2_private.classify_domains(%s, %s, %s)", (a, b, c))
+        got = list(sc.fetchone()[0])
+        if want != got:
+            domain_diff.append({"texts": [a, b, c], "python": want, "sql": got})
+    checks[f"stage 3: classify_domains — {len(texts)} texts, the same domains in the same order"] = \
+        not domain_diff
+    if domain_diff and not fail:
+        fail.update(step="classify_domains", why="the domains differ", cases=domain_diff[:5])
+
+    # the start time: the instructor's «💾 שמור שעה» (app._save_start_time_clicked)
+    # against v2_set_start_time, then every evening's hour and every slot's clock
+    def clock(cur):
+        cur.execute("SELECT id, start_time FROM mishmarim ORDER BY id")
+        ev = cur.fetchall()
+        cur.execute("SELECT mishmar_id, slot_order, start_time, duration_minutes FROM lessons "
+                    "ORDER BY mishmar_id, slot_order, id")
+        return ev, cur.fetchall()
+
+    pc.execute("SELECT id FROM mishmarim m WHERE NOT EXISTS (SELECT 1 FROM lessons l WHERE l.mishmar_id = m.id) "
+               "ORDER BY id LIMIT 1")
+    bare = (pc.fetchone() or [None])[0]
+    times_log: list[dict] = []
+    # (digits other than 0-9 are the one place the two differ: Python's \d takes
+    # «٢٠:٠٠», the door does not — no keyboard on the site types them)
+    for ids_, stamp in [([5], "21:15"), ([5, e0, X], " 8:05 "), ([X], "0:00"), ([5], "25:00"), ([5], "8:5"),
+                        ([5], ""), ([e0], "20:00:00"), ([e0, X], "23:59"), *([([bare], "19:30")] if bare else []),
+                        ([5, e0, X, *([bare] if bare else [])], "20:00")]:
+        if fail:
+            break
+        ok = [t for t in ids_ if dm.set_mishmar_start_time(t, stamp)]
+        actor.update(id=inst, claims=json.dumps({"email": INSTRUCTOR_EMAIL, **GOOGLE}))
+        got = door("v2_set_start_time", ids_, stamp)
+        actor.update(id=me, claims=claims)
+        want = {"status": "ok", "saved": ok} if ok else {"status": "invalid_time"}
+        same = {k: got.get(k) for k in want} == want and clock(pc) == clock(sc)
+        times_log.append({"ids": ids_, "stamp": stamp, "python": ok, "sql": got})
+        if not same:
+            fail.update(step=f"start time {stamp!r} on {ids_}", why="the clock differs", python=ok, sql=got)
+    checks["stage 3: the start time — one evening, a list, one without slots, the bad stamps — the same "
+           "hours and slots in both"] = not fail and len(times_log) >= 9 \
+        and any(e["python"] for e in times_log) and any(not e["python"] for e in times_log)
+
+    # the reset: #05 as 2ג left it (slots, people, the refreshments, an
+    # invitation, feedback, the budget, a journal line), by its pair; then X,
+    # another pair's evening, by the instructor
+    def evening_row(cur, mid):
+        cur.execute("SELECT topic, invitation_text, invitation_url, start_time FROM mishmarim WHERE id = %s", (mid,))
+        return cur.fetchone()
+
+    def journal_of(cur, mid):
+        cur.execute("SELECT s.name, o.student_id, o.status, o.note FROM speaker_outreach o "
+                    "JOIN speakers s ON s.id = o.speaker_id WHERE o.mishmar_id = %s ORDER BY o.id", (mid,))
+        return cur.fetchall()
+
+    resets: list[dict] = []
+    for mid, who in ((PAST, me), (X, inst)):
+        if fail:
+            break
+        both("UPDATE mishmarim SET invitation_text = 'טקסט ההזמנה', invitation_url = 'https://example.org/i.png' "
+             "WHERE id = %s", (mid,))
+        both("INSERT INTO speaker_outreach (speaker_id, mishmar_id, student_id, status, note) "
+             "SELECT id, %s, %s, '📩 נשלחה פנייה', 'לפני האיפוס' FROM speakers WHERE name = 'מוכר עם טלפון'",
+             (mid, who))
+        journal_before = journal_of(pc, mid)
+        res = dm.reset_mishmar(mid)
+        if who == inst:
+            actor.update(id=inst, claims=json.dumps({"email": INSTRUCTOR_EMAIL, **GOOGLE}))
+        got = door("v2_reset_evening", mid)
+        actor.update(id=me, claims=claims)
+        sc.execute("RESET ROLE")
+        a, b = after_snapshot(pc), after_snapshot(sc)
+        same = (got or {}).get("status") == "ok" and got.get("result") == res and a == b \
+            and evening_row(pc, mid) == evening_row(sc, mid) and journal_of(sc, mid) == journal_before
+        resets.append({"evening": mid, "python": res, "sql": (got or {}).get("result")})
+        if not same:
+            fail.update(step=f"reset #{mid}", why="the reset differs", python=res, door=got,
+                        diff=diff(a, b), journal={"before": journal_before, "sql": journal_of(sc, mid)})
+    checks["stage 3: the reset — by the pair and by the instructor: the same empty evening, the template's "
+           "tasks and dates, the same counts, the journal untouched"] = \
+        not fail and len(resets) == 2 and all(r["python"]["lessons"] and r["python"]["tasks"] for r in resets) \
+        and resets[0]["python"]["feedback"] and resets[0]["python"]["budget"] and resets[0]["python"]["logistics"]
 
     print(json.dumps({"ok": all(checks.values()), "checks": checks, "steps": len(log),
                       **({"never_seen": unseen} if unseen else {}),
