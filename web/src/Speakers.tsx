@@ -107,8 +107,9 @@ function Index({ me, rows }: { me: string; rows: IndexSpeaker[] }) {
           <p className="text-sm text-muted">נסו תחום אחר, או חיפוש חופשי.</p>
         </div>
       ) : (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-speakers>
-          {hits.slice(0, shown).map((r) => <SpeakerCard key={r.id} r={r} dup={dup.get(r.name) ?? 1} />)}
+        // one speaker per row: opening a row grows that row only
+        <div className="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white" data-speakers>
+          {hits.slice(0, shown).map((r) => <SpeakerRow key={r.id} r={r} dup={dup.get(r.name) ?? 1} />)}
         </div>
       )}
       {hits.length > shown && (
@@ -121,95 +122,100 @@ function Index({ me, rows }: { me: string; rows: IndexSpeaker[] }) {
   );
 }
 
-// app._speaker_index_card: the face is who they are and what they bring;
-// «פרטים» is what one needs before calling — where they are, how to reach
-// them, whether they taught here and how it landed, and who asked them when
-function SpeakerCard({ r, dup }: { r: IndexSpeaker; dup: number }) {
+// app._speaker_index_card, as a row: the face is who they are and what they
+// bring, on one line; «פרטים» opens below it what one needs before calling —
+// where they are, how to reach them (one column), and whether they taught here,
+// how it landed and who asked them when (the other)
+function SpeakerRow({ r, dup }: { r: IndexSpeaker; dup: number }) {
   const topics = (r.expertise_topics ?? "").trim();
   const link = safeUrl(r.verification_url);
+  const face = topics && topics !== "TBD" ? clean(topics) : r.notes ? `📝 ${clean(r.notes)}` : "";
   return (
-    <section className="flex flex-col rounded-2xl border border-line bg-white p-4" data-speaker={r.id}>
-      <p className="font-bold">{clean(displayName(r))}{dup > 1 && " ⚠️"}</p>
-      <div className="mt-1.5 flex flex-wrap gap-1.5">
-        {r.domains.slice(0, 3).map((d) => <Chip key={d} kind="blue">{d}</Chip>)}
-        {r.taught.length > 0 && <Chip kind="green">לימד/ה {r.taught.length}×</Chip>}
-      </div>
-      {topics && topics !== "TBD" ? (
-        <p className="mt-1.5 text-sm text-muted">{clean(topics).slice(0, 80)}</p>
-      ) : r.notes ? (
-        <p className="mt-1.5 text-sm text-muted">📝 {clean(r.notes).slice(0, 80)}</p>
-      ) : null}
-
-      <details className="mt-auto pt-3">
-        <summary className="flex items-center gap-2 text-sm font-bold text-navy">
-          <span className="chev text-muted" aria-hidden>‹</span>פרטים
+    <section data-speaker={r.id}>
+      <details>
+        <summary className="flex items-center gap-3 px-4 py-3 hover:bg-parchment/60">
+          <span className="block min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-bold">{clean(displayName(r))}{dup > 1 && " ⚠️"}</span>
+              {r.domains.slice(0, 3).map((d) => <Chip key={d} kind="blue">{d}</Chip>)}
+              {r.taught.length > 0 && <Chip kind="green">לימד/ה {r.taught.length}×</Chip>}
+            </span>
+            {face && <span className="mt-0.5 block truncate text-sm text-muted">{face}</span>}
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-navy">
+            פרטים<span className="chev text-muted" aria-hidden>‹</span>
+          </span>
         </summary>
-        <div className="mt-2 space-y-2 text-sm">
+        <div className="grid gap-x-8 gap-y-3 border-t border-line bg-parchment/40 px-4 py-3 text-sm md:grid-cols-2">
           {dup > 1 && (
-            <p className="rounded-lg bg-[#fff4d6] px-3 py-2 text-[#8a5a00]">
+            <p className="rounded-lg bg-[#fff4d6] px-3 py-2 text-[#8a5a00] md:col-span-2">
               יש {dup} רשומות בשם הזה — ככל הנראה אנשים שונים. לא מאחדים אותם על דעתנו; ודאו שזה האדם הנכון.
             </p>
           )}
-          <dl className="space-y-0.5">
-            <Field label="תואר" value={r.title || "—"} />
-            <Field label="תחומים" value={r.domains.join(", ") || "לא סווג"} />
-            <Field label="נושאים כפי שנרשמו" value={topics || "TBD"} />
-            <Field label="אזור" value={r.region || "⚪ לא ידוע"} />
-            <Field label="מתאים לשיעור" value={r.lesson_fit || "TBD"} />
-            <Field label="פרטי קשר" value={r.contact || "TBD"} contact />
-          </dl>
-          {link && (
-            <p>🔗 <a href={link} target="_blank" rel="noopener noreferrer" className="text-navy underline underline-offset-2">
-              עמוד מוסדי / אימות
-            </a></p>
-          )}
-          {r.notes && <p className="text-muted">📝 {clean(r.notes)}</p>}
+          <div className="space-y-2">
+            <dl className="space-y-0.5">
+              <Field label="תואר" value={r.title || "—"} />
+              <Field label="תחומים" value={r.domains.join(", ") || "לא סווג"} />
+              <Field label="נושאים כפי שנרשמו" value={topics || "TBD"} />
+              <Field label="אזור" value={r.region || "⚪ לא ידוע"} />
+              <Field label="מתאים לשיעור" value={r.lesson_fit || "TBD"} />
+              <Field label="פרטי קשר" value={r.contact || "TBD"} contact />
+            </dl>
+            {link && (
+              <p>🔗 <a href={link} target="_blank" rel="noopener noreferrer" className="text-navy underline underline-offset-2">
+                עמוד מוסדי / אימות
+              </a></p>
+            )}
+            {r.notes && <p className="text-muted">📝 {clean(r.notes)}</p>}
+          </div>
 
-          {r.taught.length > 0 ? (
-            <div>
-              <p className="font-bold">לימד/ה אצלנו:</p>
-              <ul className="list-disc ps-5">
-                {r.taught.slice(0, 6).map((l, i) => (
-                  <li key={i}>משמר #{nn(l.mishmar_id)}{l.title && ` · ${clean(l.title)}`}</li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p className="text-muted">עוד לא לימד/ה אצלנו — לפי מה שרשום במערכת.</p>
-          )}
+          <div className="space-y-2">
+            {r.taught.length > 0 ? (
+              <div>
+                <p className="font-bold">לימד/ה אצלנו:</p>
+                <ul className="list-disc ps-5">
+                  {r.taught.slice(0, 6).map((l, i) => (
+                    <li key={i}>משמר #{nn(l.mishmar_id)}{l.title && ` · ${clean(l.title)}`}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-muted">עוד לא לימד/ה אצלנו — לפי מה שרשום במערכת.</p>
+            )}
 
-          {r.feedback.length > 0 && (
-            <div>
-              <p className="font-bold">משוב שנרשם:</p>
-              <ul className="space-y-1">
-                {r.feedback.slice(0, 5).map((f, i) => (
-                  <li key={i}>
-                    <span aria-label={f.rating ? `${f.rating} כוכבים` : undefined}>{"⭐".repeat(f.rating ?? 0)}</span>{" "}
-                    {clean(f.lesson_title ?? "")}
-                    {f.what_worked && <span className="block text-muted">{clean(f.what_worked).slice(0, 160)}</span>}
-                    {f.what_didnt && <span className="block text-muted">פחות: {clean(f.what_didnt).slice(0, 160)}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+            {r.feedback.length > 0 && (
+              <div>
+                <p className="font-bold">משוב שנרשם:</p>
+                <ul className="space-y-1">
+                  {r.feedback.slice(0, 5).map((f, i) => (
+                    <li key={i}>
+                      <span aria-label={f.rating ? `${f.rating} כוכבים` : undefined}>{"⭐".repeat(f.rating ?? 0)}</span>{" "}
+                      {clean(f.lesson_title ?? "")}
+                      {f.what_worked && <span className="block text-muted">{clean(f.what_worked).slice(0, 160)}</span>}
+                      {f.what_didnt && <span className="block text-muted">פחות: {clean(f.what_didnt).slice(0, 160)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-          {r.journal.length > 0 && (
-            <details className="rounded-lg bg-parchment px-3 py-2">
-              <summary className="flex items-center gap-2 font-bold">
-                <span className="chev text-muted" aria-hidden>‹</span>יומן פניות ({r.journal.length})
-              </summary>
-              <ul className="mt-1 space-y-1">
-                {r.journal.slice(0, 8).map((o, i) => (
-                  <li key={i}>
-                    {o.status} · {o.mishmar_id ? `משמר #${nn(o.mishmar_id)}` : "—"} · {o.student_name || "צוות"} ·{" "}
-                    {fmtDate(o.created_at.slice(0, 10))}
-                    {o.note && ` — ${clean(o.note)}`}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+            {r.journal.length > 0 && (
+              <details className="rounded-lg bg-white px-3 py-2">
+                <summary className="flex items-center gap-2 font-bold">
+                  <span className="chev text-muted" aria-hidden>‹</span>יומן פניות ({r.journal.length})
+                </summary>
+                <ul className="mt-1 space-y-1">
+                  {r.journal.slice(0, 8).map((o, i) => (
+                    <li key={i}>
+                      {o.status} · {o.mishmar_id ? `משמר #${nn(o.mishmar_id)}` : "—"} · {o.student_name || "צוות"} ·{" "}
+                      {fmtDate(o.created_at.slice(0, 10))}
+                      {o.note && ` — ${clean(o.note)}`}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
         </div>
       </details>
     </section>

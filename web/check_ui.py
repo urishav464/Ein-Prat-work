@@ -2107,8 +2107,9 @@ def _domain_pills(rows: list[dict]) -> list[str]:
 
 def check_speakers(browser, demo_base: str, base: str, shots: Path, checks: dict, facts: dict) -> None:
     """«👥 מאגר המרצים» (#/speakers): ONE v2_speakers with the user's token;
-    24 cards and «הצג עוד»; the domains with their counts, «ללא תחום» last; a
-    search and a domain that narrow; a card opening to its contact, «לימד/ה
+    24 rows and «הצג עוד»; the domains with their counts, «ללא תחום» last; a
+    search and a domain that narrow; a row opening — that row only, its
+    neighbours keep their height — to its contact, «לימד/ה
     אצלנו», the feedback and the journal; two records under one name warned;
     a «javascript:» link never a link; the demo from its own file, sending
     nothing; an older database said plainly."""
@@ -2136,8 +2137,14 @@ def check_speakers(browser, demo_base: str, base: str, shots: Path, checks: dict
             f["overflowX"] = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
             # the first person's card, opened: everything one needs before calling
             card = page.locator(f"[data-speaker='{first['id']}']")
+            beside = ("e => [e.previousElementSibling, e.nextElementSibling].filter(Boolean)"
+                      ".map(n => Math.round(n.getBoundingClientRect().height))")
+            f["beside"] = [card.evaluate(beside)]
+            f["grew"] = [round(card.bounding_box()["height"])]
             card.locator("summary").first.click()
             card.locator("details details summary").click()
+            f["beside"].append(card.evaluate(beside))
+            f["grew"].append(round(card.bounding_box()["height"]))
             f["open"] = card.inner_text()
             f["link"] = card.locator("a").evaluate_all("els => els.map(e => e.getAttribute('href'))")
             page.screenshot(path=str(shots / f"v2-speakers-{w}.png"), full_page=True)
@@ -2181,6 +2188,10 @@ def check_speakers(browser, demo_base: str, base: str, shots: Path, checks: dict
             and "⭐⭐⭐⭐ שיעור א׳" in op and "פחות: קצת ארוך" in op and "יומן פניות (1)" in op \
             and "📩 נשלחה פנייה · משמר #05 · חניך/ה לדוגמה · 1.12.2026 — התקשרנו" in op \
             and f.get("link") == ["https://example.org/person"] and f.get("unsafe") == 0
+        b = f.get("beside") or [[], []]
+        checks[k + "one speaker per row: opening a row grows that row only, its neighbours keep their height"] = \
+            len(b) == 2 and len(b[0]) > 0 and b[0] == b[1] \
+            and len(f.get("grew") or []) == 2 and f["grew"][1] > f["grew"][0] + 100
         first_pill = pills[0].rsplit(" (", 1)
         m = int(first_pill[1].rstrip(")")) if len(first_pill) == 2 else -1
         checks[k + "a domain narrows to its count, and lets go"] = \
