@@ -1,7 +1,7 @@
 // The pieces every screen is built from — the home, the instructor's list and
 // the workfile share them, so they look like one app.
 import type { ReactNode } from "react";
-import { clean, type Progress, type Task } from "./model";
+import { clean, phaseDue, type Progress, type Task } from "./model";
 import { demoMode, signOut } from "./supabase";
 
 export type ChipKind = "red" | "yellow" | "green" | "gray" | "gold" | "blue";
@@ -76,6 +76,34 @@ export function Stepper({ prog }: { prog: Progress }) {
             {i < prog.phases.length - 1 && (
               <span aria-hidden className={`mt-4 h-0.5 flex-1 ${ph.complete ? "bg-navy" : "bg-line"}`} />
             )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// The small phase axis of an evening card (app._phase_axis_html, mini): each
+// phase, done or current, and the date it should be done by — red once passed
+export function PhaseAxis({ prog, today }: { prog: Progress; today: Date }) {
+  return (
+    <ol className="mt-3 flex items-start" aria-label="שלבים ותאריכים">
+      {prog.phases.map((ph, i) => {
+        const due = phaseDue(ph);
+        const late = Boolean(due && !ph.complete && due < today);
+        return (
+          <li key={ph.key} className="flex flex-1 items-start">
+            <div className="flex w-full flex-col items-center text-center">
+              <span aria-hidden className={`grid h-7 w-7 place-items-center rounded-full border text-xs
+                ${ph.complete ? "border-navy bg-navy text-white" : i === prog.current ? "border-navy bg-navy-soft" : "border-line"}`}>
+                {ph.complete ? "✓" : ph.icon}
+              </span>
+              <span className="mt-0.5 text-[11px] text-muted">{ph.label}</span>
+              <span className={`text-[11px] ${late ? "font-bold text-late" : "text-muted"}`}>
+                {due ? `${due.getUTCDate()}.${due.getUTCMonth() + 1}` : "—"}
+              </span>
+            </div>
+            {i < prog.phases.length - 1 && <span aria-hidden className={`mt-3.5 h-px flex-1 ${ph.complete ? "bg-navy" : "bg-line"}`} />}
           </li>
         );
       })}

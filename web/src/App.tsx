@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import demoData from "./demo.json";
 import { askedForDemo, configProblem, demoMode, signOut, supabase, type ConfigProblem } from "./supabase";
-import { Card, Centered, CheckButton, Chip, H2, Shell, Stepper, type Preview } from "./ui";
+import { Card, Centered, CheckButton, Chip, H2, PhaseAxis, Shell, Stepper, type Preview } from "./ui";
 import WorkfileScreen from "./Workfile";
 import AccountsScreen from "./Accounts";
+import DashboardScreen from "./Dashboard";
+import SpeakersScreen from "./Speakers";
 import {
-  clean, countdown, deadline, fmtDate, heTasks, heroOf, lateByMishmar, localToday, parseDate, phaseDue, progress,
-  type Home, type LateGroup, type Mishmar, type Progress, type Status, type Task,
+  clean, countdown, deadline, fmtDate, heTasks, heroOf, lateByMishmar, localToday, parseDate, progress,
+  type Dashboard, type Home, type LateGroup, type Mishmar, type Progress, type Status, type Task,
 } from "./model";
 import { isStale, missingDoor } from "./version";
 
@@ -20,35 +22,57 @@ type Load =
   | { kind: "error"; message: string }
   // the database holds an older v2.sql than this build needs (version.ts)
   | { kind: "stale" }
-  // the instructor's row: no evenings of their own — the trainees to view,
-  // and every evening of the season, each a workfile they may write in
-  | { kind: "instructor"; me: Trainee; trainees: Trainee[]; mishmarim: Mishmar[] }
+  // the instructor's row: no evenings of their own — the season's dashboard
+  // over every evening (each a workfile they may write in) and the trainees
+  // to view
+  | { kind: "instructor"; dash: Dashboard }
   | { kind: "ok"; home: Home };
 
-// #/m/8 — evening 8's workfile; #/accounts — the instructor's linking of
-// Google addresses; anything else — the home. A hash route needs nothing from
-// the host: GitHub Pages serves the one index.html either way.
-type Route = number | "accounts" | null;
+// #/m/8 — evening 8's workfile, #/m/8/t/120 — landing where its task 120 is
+// done; #/speakers — the speaker index; #/accounts — the instructor's linking
+// of Google addresses; anything else — the home. A hash route needs nothing
+// from the host: GitHub Pages serves the one index.html either way.
+type Route =
+  | { kind: "home" }
+  | { kind: "m"; mid: number; task?: number }
+  | { kind: "speakers" }
+  | { kind: "accounts" };
 
 function readRoute(): Route {
-  if (window.location.hash === "#/accounts") return "accounts";
-  const m = /^#\/m\/(\d+)$/.exec(window.location.hash);
-  return m ? Number(m[1]) : null;
+  const h = window.location.hash;
+  if (h === "#/accounts") return { kind: "accounts" };
+  if (h === "#/speakers") return { kind: "speakers" };
+  const m = /^#\/m\/(\d+)(?:\/t\/(\d+))?$/.exec(h);
+  if (m) return { kind: "m", mid: Number(m[1]), task: m[2] ? Number(m[2]) : undefined };
+  return { kind: "home" };
 }
 
 function useRoute(): Route {
-  const [mid, setMid] = useState(readRoute);
+  const [route, setRoute] = useState(readRoute);
   useEffect(() => {
-    const onHash = () => { setMid(readRoute()); window.scrollTo(0, 0); };
+    const onHash = () => { setRoute(readRoute()); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  return mid;
+  return route;
+}
+
+// a database whose v2.sql predates stage 3 answers the instructor without the
+// dashboard's lists: the screen draws them empty rather than breaking
+function dashboardOf(data: unknown): Dashboard {
+  const d = data as Partial<Dashboard>;
+  return {
+    status: "instructor", as_of: d.as_of ?? "", v2: d.v2, me: d.me ?? { id: 0, name: "" },
+    trainees: d.trainees ?? [],
+    mishmarim: (d.mishmarim ?? []).map((m) => ({ ...m, start_time: m.start_time ?? null,
+                                                 budget_used: Number(m.budget_used ?? 0) })),
+    tasks: d.tasks ?? [], slots: d.slots ?? [], journal: d.journal ?? [], budget: d.budget ?? [],
+  };
 }
 
 // ---------------------------------------------------------------- data
 
-function useHome(): [Load, (fn: (h: Home) => Home) => void, () => void] {
+function useHome(): [Load, (fn: Change) => void, () => void] {
   const [load, setLoad] = useState<Load>(
     demoMode ? { kind: "ok", home: demoData as Home } : { kind: "loading" },
   );
@@ -73,10 +97,7 @@ function useHome(): [Load, (fn: (h: Home) => Home) => void, () => void] {
       if ((status === "ok" || status === "instructor") && isStale(v2)) return setLoad({ kind: "stale" });
       if (status === "ok") return setLoad({ kind: "ok", home: data as Home });
       if (status === "not_linked") return setLoad({ kind: "not_linked", email: (data as { email: string }).email });
-      if (status === "instructor") {
-        const { me, trainees, mishmarim } = data as { me: Trainee; trainees: Trainee[]; mishmarim: Mishmar[] };
-        return setLoad({ kind: "instructor", me, trainees, mishmarim: mishmarim ?? [] });
-      }
+      if (status === "instructor") return setLoad({ kind: "instructor", dash: dashboardOf(data) });
       if (status === "wrong_provider") return setLoad({ kind: "wrong_provider" });
       setLoad({ kind: "signed_out" });
     };
@@ -96,12 +117,17 @@ function useHome(): [Load, (fn: (h: Home) => Home) => void, () => void] {
     });
     return () => sub.subscription.unsubscribe();
   }, []);
-  const update = (fn: (h: Home) => Home) => {
+  // a local change to whichever is on the screen — a trainee's home or the
+  // instructor's dashboard; both carry the tasks a ✓ changes
+  const update = (fn: Change) => {
     asked.current++;                                    // a read already on its way is older than this
-    setLoad((l) => (l.kind === "ok" ? { kind: "ok", home: fn(l.home) } : l));
+    setLoad((l) => (l.kind === "ok" ? { kind: "ok", home: fn.home?.(l.home) ?? l.home }
+      : l.kind === "instructor" ? { kind: "instructor", dash: fn.dash?.(l.dash) ?? l.dash } : l));
   };
   return [load, update, () => refetch.current()];
 }
+
+type Change = { home?: (h: Home) => Home; dash?: (d: Dashboard) => Dashboard };
 
 const signIn = () =>
   // back to this very page — the site may live under a path, not at the root
@@ -258,27 +284,7 @@ function MiniCard({ m, prog, today }: { m: Mishmar; prog: Progress; today: Date 
         {cd && <Chip kind={cd.kind}>{cd.text}</Chip>}
         {m.owners.length ? <Chip kind="blue">👥 {m.owners.join(" · ")}</Chip> : <Chip kind="gray">צוות</Chip>}
       </div>
-      <ol className="mt-3 flex items-start" aria-label="שלבים ותאריכים">
-        {prog.phases.map((ph, i) => {
-          const due = phaseDue(ph);
-          const late = Boolean(due && !ph.complete && due < today);
-          return (
-            <li key={ph.key} className="flex flex-1 items-start">
-              <div className="flex w-full flex-col items-center text-center">
-                <span aria-hidden className={`grid h-7 w-7 place-items-center rounded-full border text-xs
-                  ${ph.complete ? "border-navy bg-navy text-white" : i === prog.current ? "border-navy bg-navy-soft" : "border-line"}`}>
-                  {ph.complete ? "✓" : ph.icon}
-                </span>
-                <span className="mt-0.5 text-[11px] text-muted">{ph.label}</span>
-                <span className={`text-[11px] ${late ? "font-bold text-late" : "text-muted"}`}>
-                  {due ? `${due.getUTCDate()}.${due.getUTCMonth() + 1}` : "—"}
-                </span>
-              </div>
-              {i < prog.phases.length - 1 && <span aria-hidden className={`mt-3.5 h-px flex-1 ${ph.complete ? "bg-navy" : "bg-line"}`} />}
-            </li>
-          );
-        })}
-      </ol>
+      <PhaseAxis prog={prog} today={today} />
     </Card>
   );
 }
@@ -304,6 +310,11 @@ function HomeScreen({ home, today, onToggle, alert, preview }: {
   return (
     <Shell name={home.me.name} alert={alert} preview={preview}>
       <h1 className="font-display text-3xl font-extrabold text-navy">שלום, {home.me.name}</h1>
+      {!preview && (
+        <a href="#/speakers" className="mt-3 inline-block rounded-xl border border-navy px-4 py-2 font-bold text-navy hover:bg-navy-soft">
+          👥 מאגר המרצים
+        </a>
+      )}
       {data.late.length > 0 && <LateSection groups={data.late} today={today} onToggle={onToggle} />}
       {data.hero && (
         <>
@@ -330,86 +341,6 @@ function HomeScreen({ home, today, onToggle, alert, preview }: {
             {data.done.map((t) => <TaskCard key={t.id} t={t} today={today} onToggle={onToggle} />)}
           </div>
         </details>
-      )}
-    </Shell>
-  );
-}
-
-// one evening on the instructor's list: a door to its workfile
-function EveningLink({ m, today }: { m: Mishmar; today: Date }) {
-  const cd = countdown(m, today);
-  return (
-    <a href={`#/m/${m.id}`} className="block rounded-xl border border-line bg-white px-4 py-3 hover:border-navy">
-      <span className="font-bold text-navy">#{String(m.id).padStart(2, "0")} · {fmtDate(m.gregorian_date)}</span>
-      <span className="mt-0.5 block text-sm">
-        {m.topic ? clean(m.topic) : <span className="text-muted">הנושא עוד לא נסגר</span>}
-      </span>
-      <span className="mt-1.5 flex flex-wrap gap-1.5">
-        {cd && <Chip kind={cd.kind}>{cd.text}</Chip>}
-        {m.owners.length ? <Chip kind="blue">👥 {m.owners.join(" · ")}</Chip> : <Chip kind="gray">צוות</Chip>}
-      </span>
-    </a>
-  );
-}
-
-// The instructor's way in: every evening of the season, each a workfile to
-// work on as a pair does (saved in the instructor's name); every trainee, one
-// tap to see that trainee's home exactly as they will; and the linking of
-// Google addresses.
-function InstructorScreen({ me, trainees, mishmarim, today, opening, onPick, alert }: {
-  me: Trainee; trainees: Trainee[]; mishmarim: Mishmar[]; today: Date;
-  opening: number | null; onPick: (t: Trainee) => void; alert?: string | null;
-}) {
-  const [coming, past] = useMemo(() => {
-    const at = (m: Mishmar) => parseDate(m.gregorian_date)?.getTime() ?? Number.POSITIVE_INFINITY;
-    const sorted = [...mishmarim].sort((a, b) => at(a) - at(b) || a.id - b.id);
-    const now = today.getTime();
-    return [sorted.filter((m) => at(m) >= now), sorted.filter((m) => at(m) < now).reverse()];
-  }, [mishmarim, today]);
-  return (
-    <Shell name={me.name} alert={alert}>
-      <h1 className="font-display text-3xl font-extrabold text-navy">שלום, {me.name}</h1>
-      <p className="mt-2 text-muted">
-        כל תיק משמר פתוח כאן לעבודה, כמו אצל הזוג — מה שמשנים בו נשמר בשמך.
-      </p>
-      <a href="#/accounts"
-         className="mt-4 inline-block rounded-xl border border-navy px-4 py-2 font-bold text-navy hover:bg-navy-soft">
-        🔗 שיוך חשבונות
-      </a>
-      <H2>המשמרים הבאים</H2>
-      {coming.length === 0 ? (
-        <p className="text-muted">אין משמרים נוספים העונה.</p>
-      ) : (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {coming.map((m) => <EveningLink key={m.id} m={m} today={today} />)}
-        </div>
-      )}
-      {past.length > 0 && (
-        <details className="mt-6 rounded-2xl border border-line bg-white">
-          <summary className="flex items-center gap-2 px-4 py-3">
-            <span className="chev text-muted" aria-hidden>‹</span>
-            <span className="font-bold">משמרים שעברו ({past.length})</span>
-          </summary>
-          <div className="grid gap-2 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
-            {past.map((m) => <EveningLink key={m.id} m={m} today={today} />)}
-          </div>
-        </details>
-      )}
-      <H2>החניכים</H2>
-      <p className="mb-3 text-sm text-muted">
-        המסך של כל חניך, בדיוק כפי שהוא רואה אותו — לבדוק לפני ששולחים את הקישור. סימון ✓ במצב הזה לא נשמר.
-      </p>
-      {trainees.length === 0 ? (
-        <p className="text-muted">אין עדיין חניכים במערכת.</p>
-      ) : (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {trainees.map((t) => (
-            <button key={t.id} type="button" onClick={() => onPick(t)} disabled={opening !== null}
-                    className="rounded-xl border border-line bg-white px-4 py-3 text-start font-bold text-navy hover:border-navy disabled:opacity-60">
-              {opening === t.id ? "טוען…" : t.name}
-            </button>
-          ))}
-        </div>
       )}
     </Shell>
   );
@@ -454,21 +385,22 @@ export default function App() {
   const route = useRoute();
   const [load, update, reloadHome] = useHome();
   // back on the home from a workfile: what was ticked there shows here too
-  const from = useRef(route);
+  const from = useRef(route.kind);
   useEffect(() => {
-    if (from.current !== null && route === null) reloadHome();
-    from.current = route;
+    if (from.current !== "home" && route.kind === "home") reloadHome();
+    from.current = route.kind;
   }, [route]);
   const today = useMemo(
     () => (demoMode && load.kind === "ok" ? parseDate(load.home.as_of) ?? localToday() : localToday()),
     [load],
   );
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    if (!saveError) return;
-    const timer = setTimeout(() => setSaveError(null), 6000);
+    if (!saveError && !notice) return;
+    const timer = setTimeout(() => { setSaveError(null); setNotice(null); }, 6000);
     return () => clearTimeout(timer);
-  }, [saveError]);
+  }, [saveError, notice]);
   // one save at a time per task, in tap order: two quick taps must reach the
   // database in the order they were made
   const queue = useRef(new Map<number, Promise<void>>());
@@ -484,12 +416,11 @@ export default function App() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
-  const setStatus = (id: number, status: Status, onlyIf?: Status) =>
-    update((h) => ({
-      ...h,
-      tasks: h.tasks.map((x) =>
-        x.id === id && (onlyIf === undefined || x.status === onlyIf) ? { ...x, status } : x),
-    }));
+  const setStatus = (id: number, status: Status, onlyIf?: Status) => {
+    const fix = (tasks: Task[]) => tasks.map((x) =>
+      x.id === id && (onlyIf === undefined || x.status === onlyIf) ? { ...x, status } : x);
+    update({ home: (h) => ({ ...h, tasks: fix(h.tasks) }), dash: (d) => ({ ...d, tasks: fix(d.tasks) }) });
+  };
 
   // ✓ marks DONE; undoing returns the task to «in progress», as the Streamlit
   // home's «↩ החזר לתהליך» does. The screen changes first and the save follows,
@@ -497,13 +428,18 @@ export default function App() {
   const onToggle = (t: Task) => {
     const next: Status = t.status === "DONE" ? "IN PROGRESS" : "DONE";
     setSaveError(null);
+    setNotice(null);
     setStatus(t.id, next);
+    // on the dashboard a ✓ takes the task off the late list: say which one
+    // (app._set_status's toast)
+    if (load.kind === "instructor" && next === "DONE") setNotice(`«${clean(t.task_description).slice(0, 40)}» הושלם 🎉`);
     if (demoMode || !supabase) return;
     const sb = supabase;
     const job = (queue.current.get(t.id) ?? Promise.resolve()).then(async () => {
       const { data, error } = await sb.rpc("v2_set_task_status", { p_task_id: t.id, p_status: next });
       if (error || (data as { status?: string } | null)?.status !== "ok") {
         setStatus(t.id, t.status, next);   // back as it was, unless tapped again since
+        setNotice(null);
         setSaveError("הסימון לא נשמר. בדקו את החיבור ונסו שוב.");
       }
     });
@@ -535,6 +471,10 @@ export default function App() {
       ...p, home: { ...p.home, tasks: p.home.tasks.map((x) => (x.id === t.id ? { ...x, status: next } : x)) },
     });
   };
+
+  // the dashboard's start hour, saved: those evenings take it on the screen
+  const onStartTime = (ids: number[], stamp: string) =>
+    update({ dash: (d) => ({ ...d, mishmarim: d.mishmarim.map((m) => (ids.includes(m.id) ? { ...m, start_time: stamp } : m)) }) });
 
   if (configProblem && !askedForDemo) return <ConfigScreen problem={configProblem} />;
 
@@ -605,21 +545,26 @@ export default function App() {
       );
     case "instructor": {
       const exit = { name: preview?.name ?? "", onExit: () => { setPreview(null); window.location.hash = "#/"; } };
-      if (typeof route === "number") {
+      if (route.kind === "m") {
         // from a trainee's home as they see it: their view, nothing saved;
-        // from the list of evenings: the workfile to work on
-        return <WorkfileScreen key={route} mid={route} preview={preview ? exit : undefined} />;
+        // from the dashboard: the workfile to work on
+        return <WorkfileScreen key={`${route.mid}/${route.task ?? ""}`} mid={route.mid} task={route.task}
+                               preview={preview ? exit : undefined} />;
       }
-      if (route === "accounts") return <AccountsScreen me={load.me.name} />;
+      if (route.kind === "accounts") return <AccountsScreen me={load.dash.me.name} />;
+      if (route.kind === "speakers") return <SpeakersScreen me={load.dash.me.name} />;
       return preview ? (
         <HomeScreen home={preview.home} today={today} onToggle={togglePreview} alert={saveError} preview={exit} />
       ) : (
-        <InstructorScreen me={load.me} trainees={load.trainees} mishmarim={load.mishmarim} today={today}
-                          opening={opening} onPick={openPreview} alert={saveError} />
+        <DashboardScreen dash={load.dash} today={today} onToggle={onToggle} opening={opening} onPick={openPreview}
+                         alert={saveError} notice={notice} onStartTime={onStartTime} />
       );
     }
     case "ok":
-      if (typeof route === "number") return <WorkfileScreen key={route} mid={route} />;
+      if (route.kind === "m") {
+        return <WorkfileScreen key={`${route.mid}/${route.task ?? ""}`} mid={route.mid} task={route.task} />;
+      }
+      if (route.kind === "speakers") return <SpeakersScreen me={load.home.me.name} />;
       return <HomeScreen home={load.home} today={today} onToggle={onToggle} alert={saveError} />;
   }
 }

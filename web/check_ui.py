@@ -32,7 +32,17 @@ and checks, at 390px and 1500px:
         address refused and said, an unlink asked first, the instructor's own
         row not editable; an older database (v2 below the build's, or a
         missing door) → «run v2.sql again», never a broken screen; coming back
-        to the tab reads the home and the workfile again
+        to the tab reads the home and the workfile again; stage 3 of leaving
+        Streamlit — the instructor's dashboard (four tiles, «מה דורש התערבות»
+        in each of its four cases, late tasks per evening with ONE save per ✓
+        and «פתח ↗» landing on the task's tab, a card per evening, the budget,
+        ONE v2_set_start_time with the evenings and the hour asked), the
+        speaker index (#/speakers: ONE v2_speakers, 24 cards and «הצג עוד»,
+        domains, search, a card's contact / taught / feedback / journal, two
+        records under one name warned, no «javascript:» link; the demo from
+        its own file) and «⚠️ איפוס המשמר» (locked until ticked, ONE
+        v2_reset_evening, the screen redrawn from the answer; none in a
+        trainee's view; the demo on the screen only)
 
 Every build is served under a sub-path — /mishmar/, as GitHub Pages serves it
 (--under to change) — so every link, icon and the manifest must be relative to pass. Three more builds check the settings as a
@@ -550,10 +560,10 @@ def check_auth(browser, base: str, shots: Path, checks: dict, facts: dict) -> No
         f: dict = {}
         try:
             page.get_by_role("heading", name="החניכים").wait_for(timeout=5000)
-            f["names"] = page.locator("main button").all_inner_texts()
-            for d in page.locator("main details").all():          # the past evenings start folded
-                d.locator("summary").click()
-            f["evenings"] = sorted(int(h.split("/")[-1]) for h in page.locator("main a[href^='#/m/']")
+            f["names"] = page.locator("main [data-trainees] button").all_inner_texts()
+            page.locator("[data-past] summary").click()           # the past evenings start folded
+            # the pipeline: one card per evening, each a door to its workfile
+            f["evenings"] = sorted(int(h.split("/")[-1]) for h in page.locator("main a[data-card]")
                                    .evaluate_all("els => els.map(e => e.getAttribute('href'))"))
             f["accounts"] = page.get_by_role("link", name="🔗 שיוך חשבונות").get_attribute("href")
             page.screenshot(path=str(shots / f"v2-instructor-{w}.png"), full_page=True)
@@ -574,6 +584,7 @@ def check_auth(browser, base: str, shots: Path, checks: dict, facts: dict) -> No
               edits: document.querySelectorAll('button[aria-label^="עריכה"], button[aria-label^="מחיקה"]').length,
               live: [...document.querySelectorAll('button[aria-label^="סמן שבוצע"]')].filter(b => !b.disabled).length,
               note: document.body.innerText.includes('רואה את האתר'),
+              reset: !!document.querySelector('[data-reset]'),
             })""")
             page.get_by_role("button", name="לרשימת החניכים").click()
             page.get_by_role("heading", name="החניכים").wait_for(timeout=5000)
@@ -588,7 +599,7 @@ def check_auth(browser, base: str, shots: Path, checks: dict, facts: dict) -> No
         checks[k + "that trainee's own home, under the instructor's note"] = f.get("h1") == f"שלום, {trainee}"
         checks[k + "✓ redrawn, nothing saved"] = bool(f.get("tick")) and f["tick"]["gone"] and f.get("saves") == 0
         checks[k + "a workfile from that home is view-only, under the same note"] = f.get("preview_wf") == \
-            {"add": False, "edits": 0, "live": 0, "note": True}
+            {"add": False, "edits": 0, "live": 0, "note": True, "reset": False}
         checks[k + "back to the list"] = f.get("back") is True
         checks[k + "no sideways scroll, no page errors"] = f.get("overflowX", 1) <= 0 and not errors
         ctx.close()
@@ -1060,6 +1071,17 @@ STRUCTURE_DOORS = ("v2_set_topic", "v2_add_slot", "v2_save_slot", "v2_delete_slo
 # stage 2ג's doors answer the same way: {status, workfile, result}
 AFTER_DOORS = ("v2_add_logistics", "v2_set_logistics_done", "v2_delete_logistics", "v2_set_invitation",
                "v2_add_feedback", "v2_add_budget", "v2_delete_budget")
+# stage 3 of leaving Streamlit: «⚠️ איפוס המשמר» answers the same way
+RESET_DOOR = "v2_reset_evening"
+# dm.DEADLINE_OFFSETS_DAYS as model.ts has it
+DEADLINE_OFFSETS = {k: int(v) for k, v in re.findall(r'"([^"]+)": (-?\d+)', re.search(
+    r"DEADLINE_OFFSETS: Record<string, number> = \{(.*?)\};", (WEB / "src/model.ts").read_text(encoding="utf-8"),
+    re.S).group(1))}
+# dm.DEFAULT_TASK_TEMPLATE as the site's demo has it (model.ts TASK_TEMPLATE;
+# test_v2_structure.py holds that copy to dm's)
+TEMPLATE = [tuple(m) for m in re.findall(r'\["([^"]+)", "([^"]+)"\]', re.search(
+    r"TASK_TEMPLATE: \[string, string\]\[\] = \[(.*?)\];", (WEB / "src/model.ts").read_text(encoding="utf-8"),
+    re.S).group(1))]
 CLOSED = "✅ סגור"
 
 
@@ -1186,6 +1208,15 @@ class StructureMock(MockSupabase):
                     result["saved"] = result.get("saved", 0) + 1
         elif door == "v2_delete_budget":
             wf["budget"] = [x for x in wf["budget"] if x["id"] != b["p_line_id"]]
+        elif door == RESET_DOOR:
+            result = {"lessons": len(wf["lessons"]), "tasks": len(wf["tasks"]), "budget": len(wf.get("budget", [])),
+                      "feedback": len(wf.get("feedback", [])), "logistics": len(wf.get("logistics", [])),
+                      "tasks_restored": len(TEMPLATE)}
+            wf["lessons"], wf["logistics"], wf["feedback"], wf["budget"] = [], [], [], []
+            wf["mishmar"]["topic"] = wf["mishmar"]["invitation_url"] = None
+            wf["tasks"] = [{"id": self._id(), "mishmar_id": wf["mishmar"]["id"], "task_description": d,
+                            "status": "TO DO", "category": c, "due_date": None, "details": None, "lesson_id": None}
+                           for c, d in TEMPLATE]
         wf["mishmar"]["budget_used"] = sum(x["actual_cost"] for x in wf.get("budget", []))
         result["sync"] = {"created": 0, "removed": 0, "adopted": 0, "completed": 0, "renamed": 0}
         return {"status": "ok", "workfile": json.loads(json.dumps(wf)), "result": result}
@@ -1193,7 +1224,7 @@ class StructureMock(MockSupabase):
     def __call__(self, route, request):
         u = urlparse(request.url)
         door = u.path.rsplit("/", 1)[-1]
-        if u.path.startswith("/rest/v1/rpc/") and door in STRUCTURE_DOORS + AFTER_DOORS:
+        if u.path.startswith("/rest/v1/rpc/") and door in STRUCTURE_DOORS + AFTER_DOORS + (RESET_DOOR,):
             body = json.loads(request.post_data or "{}")
             self.calls.append({"path": u.path, "body": body})
             if self.fail:
@@ -1832,6 +1863,453 @@ def check_after(browser, demo_base: str, auth_base: str, shots: Path, checks: di
     ctx.close()
 
 
+# ---------------------------------------------------------------- stage 3 of leaving Streamlit
+
+class DashMock(MockSupabase):
+    """The instructor's home and the speaker index: v2_my_home as the
+    dashboard, v2_speakers, v2_set_start_time (as v2.sql answers: the stamp
+    and the evenings saved); everything else as MockSupabase."""
+
+    def __init__(self, sp_body: dict | None = None, sp_status: int = 200, **kw):
+        super().__init__(**kw)
+        self.sp_body, self.sp_status = sp_body, sp_status
+
+    def __call__(self, route, request):
+        u = urlparse(request.url)
+        if u.path in ("/rest/v1/rpc/v2_speakers", "/rest/v1/rpc/v2_set_start_time"):
+            body = json.loads(request.post_data or "{}")
+            self.calls.append({"path": u.path, "body": body, "auth": request.headers.get("authorization")})
+            if u.path.endswith("v2_speakers"):
+                answer = self.sp_body if self.sp_status == 200 else \
+                    {"code": "PGRST202", "message": "Could not find the function public.v2_speakers"}
+                return route.fulfill(status=self.sp_status if self.sp_status != 200 else 200,
+                                     content_type="application/json", body=json.dumps(answer, ensure_ascii=False))
+            answer = {"status": "ok", "stamp": body.get("p_hhmm"), "saved": body.get("p_mishmar_ids")}
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps(answer))
+        return super().__call__(route, request)
+
+
+def dashboard_fixture() -> tuple[dict, dict]:
+    """The instructor's home (test_v2.py --export-dashboard, names replaced)
+    laid out around the browser's real today, so that each of the four things
+    «מה דורש התערבות» knows about happens once: six evenings behind us, then
+    one every week. Returns the home and what the screen must say."""
+    d = json.loads((WEB / "src/demo_dashboard.json").read_text(encoding="utf-8"))
+    today = date.today()
+    ms = sorted(d["mishmarim"], key=lambda m: m["id"])
+    for i, m in enumerate(ms):
+        m["gregorian_date"] = (today + timedelta(days=(i - 6) * 7 + 3)).strftime("%-d.%-m.%Y")
+        m.update(topic=f"נושא לדוגמה {m['id']}", start_time="20:00", budget_used=0)
+    past, (a, b, c, e) = ms[:6], ms[6:10]
+    b["topic"] = c["topic"] = None                              # +10 and +17 days, no topic
+    iso = lambda n: f"{(today - timedelta(days=n)).isoformat()}T10:00:00+00:00"
+    slot = lambda i, mid, brk, role, fmt, title, who: {"id": i, "mishmar_id": mid, "is_break": brk,
+                                                       "lesson_role": role, "format": fmt, "title": title,
+                                                       "speaker_name": who}
+    d["slots"] = [slot(9001, a["id"], False, None, None, "שיעור פתיחה", "ד״ר מרצה בדיקה"),
+                  slot(9002, a["id"], False, None, None, "שיעור שני", None),         # +3 days, no speaker
+                  slot(9003, a["id"], False, "חבורות", None, "חבורות", None),        # not a speaker's slot
+                  slot(9004, a["id"], True, None, None, None, None),
+                  # the same person, under no title, inside a panel's line
+                  slot(9005, e["id"], False, None, "פאנל", "פאנל הערב", "מרצה בדיקה · מרצה אחר")]
+    d["journal"] = [  # newest first, as v2.sql sends it
+        {"speaker_id": 2, "name": "מרצה עונה", "mishmar_id": e["id"], "status": "✅ סגור", "created_at": iso(2)},
+        {"speaker_id": 3, "name": "מרצה טרי", "mishmar_id": e["id"], "status": "📩 נשלחה פנייה", "created_at": iso(3)},
+        {"speaker_id": 1, "name": "מרצה ממתין", "mishmar_id": c["id"], "status": "📩 נשלחה פנייה", "created_at": iso(12)},
+        {"speaker_id": 2, "name": "מרצה עונה", "mishmar_id": e["id"], "status": "📩 נשלחה פנייה", "created_at": iso(20)}]
+    # every task dated from its evening's new date (dm.compute_due_date), and a
+    # season on schedule: what was due before today is done — nothing late
+    # but what is made late below
+    when = {m["id"]: _dmy(m["gregorian_date"]) for m in ms}
+    for t in d["tasks"]:
+        days = DEADLINE_OFFSETS.get(t.get("category") or "")
+        if days is not None and t["mishmar_id"] in when:
+            t["due_date"] = (when[t["mishmar_id"]] - timedelta(days=days)).isoformat()
+        if t.get("due_date") and t["due_date"] < today.isoformat():
+            t["status"] = "DONE"
+        # an evening behind us is closed every night but its feedback
+        # (v2_private.close_past_tasks)
+        if when.get(t["mishmar_id"], today) < today and "משוב" not in t["task_description"]:
+            t["status"] = "DONE"
+    late: list[dict] = []
+    for m, cat in ((a, "כיבוד"), (a, "הזמנה"), (e, "מרצים")):
+        t = next((t for t in d["tasks"] if t["mishmar_id"] == m["id"] and t["category"] == cat), None)
+        if t is None:
+            t = {"id": 8000 + len(late), "mishmar_id": m["id"], "task_description": f"משימת {cat}",
+                 "category": cat, "lesson_id": None}
+            d["tasks"].append(t)
+        t.update(status="TO DO", due_date=(today - timedelta(days=3)).isoformat())
+        late.append(t)
+    d["budget"] = [{"id": 1, "mishmar_id": past[0]["id"], "expense_type": "מרצה", "description": "מרצה בתקציב",
+                    "actual_cost": 300},
+                   {"id": 2, "mishmar_id": past[0]["id"], "expense_type": "כיבוד", "description": "כיבוד",
+                    "actual_cost": 150},
+                   {"id": 3, "mishmar_id": past[1]["id"], "expense_type": "כיבוד", "description": "כיבוד",
+                    "actual_cost": 200},
+                   {"id": 4, "mishmar_id": e["id"], "expense_type": "כיבוד", "description": "כיבוד", "actual_cost": 80}]
+    past[0]["budget_used"], past[1]["budget_used"], e["budget_used"] = 450, 200, 80
+    e["start_time"] = "19:30"
+    d["status"] = "instructor"
+    return d, {"past": [m["id"] for m in past], "upcoming": [m["id"] for m in ms[6:]],
+               "a": a["id"], "b": b["id"], "c": c["id"], "e": e["id"], "late": late,
+               "topics": sum(1 for m in ms if m["topic"]), "n": len(ms)}
+
+
+def check_dashboard(browser, base: str, shots: Path, checks: dict, facts: dict) -> None:
+    """The instructor's home: the four tiles and the season's progress, «מה
+    דורש התערבות» with each of its four cases, the late tasks folded per
+    evening with a ✓ (ONE save) and a door to the task's place (none for the
+    invitation), the pipeline — every evening a card that is a door — the
+    budget of the evenings behind us, and the start hour: ONE
+    v2_set_start_time with exactly the evenings and the hour asked."""
+    dash, x = dashboard_fixture()
+    nn = lambda i: f"{i:02d}"
+    wf = workfile_fixture()
+    open_task = x["late"][0]                                   # evening A's refreshments
+    wf["tasks"].append({**open_task, "details": None})
+    for w in WIDTHS:
+        mock = DashMock(rpc_body=dash, wf_body=wf, sp_body=speakers_fixture())
+        ctx, page, errors = auth_page(browser, base, mock, w, signed_in=True)
+        k = f"dashboard@{w}: "
+        f: dict = {}
+        try:
+            page.locator("[data-metrics]").wait_for(timeout=8000)
+            f["metrics"] = page.locator("[data-metrics] > div").all_inner_texts()
+            f["main"] = page.locator("main").inner_text()
+            f["attention"] = page.locator("[data-attention] li").all_inner_texts()
+            f["late"] = page.locator("[data-late] > details > summary").all_inner_texts()
+            f["doors"] = page.locator("[data-late] a").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+            f["cards"] = page.locator("[data-pipeline] a[data-card]").evaluate_all(
+                "els => els.map(e => [+e.dataset.card, e.getAttribute('href'), e.innerText])")
+            page.locator("[data-past] summary").click()
+            f["past"] = page.locator("[data-past] a[data-card]").evaluate_all("els => els.map(e => +e.dataset.card)")
+            page.locator("[data-budget] summary").click()
+            f["budget"] = page.locator("[data-budget]").inner_text()
+            page.locator("[data-start] summary").click()
+            f["overflowX"] = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            page.screenshot(path=str(shots / f"v2-dashboard-{w}.png"), full_page=True)
+            # the start hour: one evening, then every evening still to come
+            f["start_default"] = page.locator("[data-start] select").first.input_value()
+            page.locator("[data-start] select").nth(1).select_option("21:15")
+            page.get_by_role("button", name="💾 שמור שעה").click()
+            page.locator("[data-start] [role=status]").wait_for(timeout=5000)
+            f["start_one"] = page.locator("[data-start] [role=status]").inner_text()
+            f["moved"] = page.locator("[data-start]").inner_text()
+            page.get_by_label(re.compile("להחיל על כל המשמרים")).check()
+            page.get_by_role("button", name="💾 שמור שעה").click()
+            page.get_by_text(re.compile("משמרים מתחילים ב-21:15")).wait_for(timeout=5000)
+            f["start_all"] = page.locator("[data-start] [role=status]").inner_text()
+            f["start_sent"] = [c["body"] for c in mock.calls if c["path"] == "/rest/v1/rpc/v2_set_start_time"]
+            # ✓ on evening E's late task: one save, the task off the list (two
+            # evenings late: both start folded, as on the Streamlit board)
+            f["folded"] = page.locator("[data-late] > details").evaluate_all("els => els.map(d => d.open)")
+            t = x["late"][2]
+            page.locator("[data-late] > details").nth(1).locator("summary").click()
+            page.locator(f"[data-late] [data-task='{t['id']}'] button").click()
+            page.locator("[role=status]").filter(has_text="הושלם").wait_for(timeout=5000)
+            f["tick_notice"] = page.locator("[role=status]").filter(has_text="הושלם").inner_text()
+            page.wait_for_timeout(400)
+            f["tick_sent"] = [c["body"] for c in mock.calls if c["path"] == "/rest/v1/rpc/v2_set_task_status"]
+            f["late_after"] = page.locator("[data-late] > details > summary").all_inner_texts()
+            # «פתח ↗»: the workfile, on the tab where the refreshments are done —
+            # one evening late now, so its row stands open
+            f["one_open"] = page.locator("[data-late] > details").evaluate_all("els => els.map(d => d.open)")
+            page.locator(f"[data-late] a[href='#/m/{x['a']}/t/{open_task['id']}']").click()
+            page.get_by_role("tab", name="לוגיסטיקה").wait_for(timeout=5000)
+            f["landed"] = page.evaluate("""() => ({hash: location.hash,
+              tab: document.querySelector('[role=tab][aria-selected=true]')?.textContent})""")
+            page.goto(base + "/#/")
+            page.locator("[data-metrics]").wait_for(timeout=5000)
+            page.get_by_role("link", name="👥 מאגר המרצים").click()
+            page.get_by_role("heading", name="מאגר המרצים").wait_for(timeout=5000)
+            f["index_calls"] = mock.count("/rest/v1/rpc/v2_speakers")
+        except Exception as ex:
+            f["failed_at"] = str(ex).splitlines()[0]
+        facts[f"dashboard@{w}"] = {k2: v for k2, v in f.items() if k2 not in ("main", "moved", "budget")}
+        main = f.get("main", "")
+        checks[k + "four tiles: evenings, with a topic, spent, the average of the evenings held vs ₪500"] = \
+            f.get("metrics") is not None and [m.split("\n")[0] for m in f["metrics"]] == \
+            ["משמרים", "עם נושא סגור", "סה״כ הוצאות", "ממוצע הוצאות למשמר"] \
+            and f["metrics"][1].endswith(f"{x['topics']} / {x['n']}") and "730 ₪" in f["metrics"][2] \
+            and "108 ₪" in f["metrics"][3] and "392 ₪ מתחת לאינדיקציה" in f["metrics"][3] \
+            and "הממוצע הוא על פני 6 משמרים שהתקיימו" in main and "התקדמות העונה:" in main
+        att = f.get("attention") or []
+        checks[k + "«מה דורש התערבות (5)»: no topic ×2, a slot with no speaker, one person on two evenings, 📩 12 days"] = \
+            "מה דורש התערבות (5)" in main and len(att) == 5 \
+            and f"#{nn(x['b'])}" in att[0] and "ועדיין ללא נושא" in att[0] and f"#{nn(x['c'])}" in att[1] \
+            and f"#{nn(x['a'])}" in att[2] and "מקטע אחד בלי מרצה" in att[2] \
+            and "ד״ר מרצה בדיקה" in att[3] and f"#{nn(x['a'])}, #{nn(x['e'])}" in att[3] \
+            and "מרצה ממתין" in att[4] and "לפני 12 ימים" in att[4]
+        checks[k + "late tasks folded per evening in date order; a door to each task's place, none for the invitation"] = \
+            len(f.get("late") or []) == 2 and f"#{nn(x['a'])}" in f["late"][0] and "2 באיחור" in f["late"][0] \
+            and f"#{nn(x['e'])}" in f["late"][1] and sorted(f.get("doors") or []) == sorted(
+                [f"#/m/{x['a']}/t/{x['late'][0]['id']}", f"#/m/{x['e']}/t/{x['late'][2]['id']}"])
+        cards = {c[0]: c for c in f.get("cards") or []}
+        checks[k + "the pipeline: a card per evening to come, a door each; the past folded"] = \
+            list(cards) == x["upcoming"] and all(c[1] == f"#/m/{i}" for i, c in cards.items()) \
+            and sorted(f.get("past") or []) == sorted(x["past"])
+        checks[k + "a card says the pair's speakers, the approaches waiting, the spend, the late"] = \
+            bool(cards) and "🎤 1/2 מרצים סגורים" in cards[x["a"]][2] and "2 באיחור" in cards[x["a"]][2] \
+            and "📩 1 ממתין לתשובה" in cards[x["c"]][2] and "ללא נושא" in cards[x["b"]][2] \
+            and "🎤 1/1 מרצים סגורים" in cards[x["e"]][2] and "💰 80 ₪ עד כה" in cards[x["e"]][2] \
+            and "📩 1 ממתין לתשובה" in cards[x["e"]][2]
+        bud = f.get("budget", "")
+        checks[k + "💰 the evenings held, each with its lines; the total and the average"] = \
+            "מרצה בתקציב: 300 ₪ · כיבוד: 150 ₪" in bud and "לא נרשמו שורות" in bud \
+            and "סה״כ 650 ₪ על פני 6 משמרים · ממוצע 108 ₪ מול אינדיקציה של 500 ₪." in bud
+        checks[k + "🕗 the start hour: one save for the evening picked, one for every evening to come"] = \
+            f.get("start_default") == str(x["a"]) and f.get("start_sent") == [
+                {"p_mishmar_ids": [x["a"]], "p_hhmm": "21:15"},
+                {"p_mishmar_ids": x["upcoming"], "p_hhmm": "21:15"}] \
+            and f.get("start_one") == f"משמר #{nn(x['a'])} מתחיל ב-21:15" \
+            and f"#{nn(x['e'])} ב-19:30" in f.get("moved", "") and f"#{nn(x['a'])} ב-21:15" in f.get("moved", "") \
+            and f.get("start_all") == f"{len(x['upcoming'])} משמרים מתחילים ב-21:15 · שעות המקטעים חושבו מחדש"
+        checks[k + "✓ on a late task: one save, off the list, said"] = \
+            f.get("tick_sent") == [{"p_task_id": x["late"][2]["id"], "p_status": "DONE"}] \
+            and len(f.get("late_after") or []) == 1 and "הושלם 🎉" in f.get("tick_notice", "") \
+            and f.get("folded") == [False, False] and f.get("one_open") == [True]
+        checks[k + "«פתח ↗» lands on the task's tab in its workfile; «👥 מאגר המרצים» opens the index"] = \
+            f.get("landed") == {"hash": f"#/m/{x['a']}/t/{open_task['id']}", "tab": "לוגיסטיקה"} \
+            and f.get("index_calls") == 1
+        checks[k + "no sideways scroll, no page errors"] = f.get("overflowX", 1) <= 0 and not errors
+        ctx.close()
+
+
+def speakers_fixture() -> dict:
+    """The index (test_v2.py --export-speakers, names and numbers replaced),
+    with one person carrying everything a card opens to, an unsafe link that
+    must not become one, and two records under one name."""
+    sp = json.loads((WEB / "src/demo_speakers.json").read_text(encoding="utf-8"))
+    rows = sp["speakers"]
+    rows[0].update(title="ד״ר", contact="050-0000001", verification_url="https://example.org/person",
+                   notes="הערה לדוגמה", region="ירושלים", lesson_fit="הרצאה",
+                   taught=[{"mishmar_id": 5, "title": "שיעור לדוגמה"}],
+                   feedback=[{"mishmar_id": 5, "lesson_title": "שיעור א׳", "rating": 4, "what_worked": "עבד יפה",
+                              "what_didnt": "קצת ארוך"}],
+                   journal=[{"status": "📩 נשלחה פנייה", "mishmar_id": 5, "student_name": "חניך/ה לדוגמה",
+                             "note": "התקשרנו", "created_at": "2026-12-01T10:00:00+00:00"}])
+    rows[1]["verification_url"] = "javascript:alert(1)"
+    rows[2]["name"] = rows[3]["name"] = "מרצה כפול"
+    rows[2]["title"] = rows[3]["title"] = None
+    return sp
+
+
+def _domain_pills(rows: list[dict]) -> list[str]:
+    """model.ts domainCounts, as app.show_speaker_index orders them."""
+    counts: dict[str, int] = {}
+    for r in rows:
+        for d in r["domains"]:
+            counts[d] = counts.get(d, 0) + 1
+    out = [f"{d} ({n})" for d, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    none = sum(1 for r in rows if not r["domains"])
+    return out + ([f"ללא תחום ({none})"] if none else [])
+
+
+def check_speakers(browser, demo_base: str, base: str, shots: Path, checks: dict, facts: dict) -> None:
+    """«👥 מאגר המרצים» (#/speakers): ONE v2_speakers with the user's token;
+    24 cards and «הצג עוד»; the domains with their counts, «ללא תחום» last; a
+    search and a domain that narrow; a card opening to its contact, «לימד/ה
+    אצלנו», the feedback and the journal; two records under one name warned;
+    a «javascript:» link never a link; the demo from its own file, sending
+    nothing; an older database said plainly."""
+    demo = json.loads((WEB / "src/demo.json").read_text(encoding="utf-8"))
+    sp = speakers_fixture()
+    rows, first = sp["speakers"], sp["speakers"][0]
+    pills = _domain_pills(rows)
+    token = session()["access_token"].split(".")[0]
+    for w in WIDTHS:
+        mock = DashMock(rpc_body=demo, sp_body=sp)
+        ctx, page, errors = auth_page(browser, base, mock, w, signed_in=True)
+        k = f"speakers@{w}: "
+        f: dict = {}
+        try:
+            page.locator("h1").wait_for(timeout=8000)
+            f["home_link"] = page.get_by_role("link", name="👥 מאגר המרצים").get_attribute("href")
+            page.get_by_role("link", name="👥 מאגר המרצים").click()
+            page.locator("[data-speakers]").wait_for(timeout=5000)
+            f["calls"] = [(c["body"], (c["auth"] or "").split(".")[0].endswith(token))
+                          for c in mock.calls if c["path"] == "/rest/v1/rpc/v2_speakers"]
+            f["cards"] = page.locator("[data-speaker]").count()
+            f["more"] = page.get_by_role("button", name=re.compile("^הצג עוד")).inner_text()
+            f["count"] = page.locator("[data-count]").inner_text()
+            f["pills"] = page.locator("[data-domains] button").all_inner_texts()
+            f["overflowX"] = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            # the first person's card, opened: everything one needs before calling
+            card = page.locator(f"[data-speaker='{first['id']}']")
+            card.locator("summary").first.click()
+            card.locator("details details summary").click()
+            f["open"] = card.inner_text()
+            f["link"] = card.locator("a").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+            page.screenshot(path=str(shots / f"v2-speakers-{w}.png"), full_page=True)
+            bad = page.locator(f"[data-speaker='{rows[1]['id']}']")
+            bad.locator("summary").first.click()
+            f["unsafe"] = bad.locator("a").count()
+            # a domain narrows, and lets go
+            page.locator("[data-domains] button").first.click()
+            f["picked"] = (page.locator("[data-domains] button").first.get_attribute("aria-pressed"),
+                           page.locator("[data-count]").inner_text(), page.locator("[data-speaker]").count())
+            page.locator("[data-domains] button").first.click()
+            f["released"] = page.locator("[data-count]").inner_text()
+            # two records under one name: both marked, the card says why
+            page.get_by_label("חיפוש במאגר").fill("מרצה כפול")
+            page.wait_for_timeout(200)
+            f["dups"] = page.locator("[data-speaker]").all_inner_texts()
+            page.locator("[data-speaker]").first.locator("summary").first.click()
+            f["dup_warning"] = page.locator("[data-speaker]").first.inner_text()
+            page.get_by_label("חיפוש במאגר").fill("אין-כזה-שם")
+            page.wait_for_timeout(200)
+            f["none"] = page.locator("main").inner_text()
+            page.get_by_label("חיפוש במאגר").fill("")
+            page.get_by_role("button", name=re.compile("^הצג עוד")).click()
+            f["more2"] = page.locator("[data-speaker]").count()
+            page.get_by_role("button", name=re.compile("^הצג עוד")).click()
+            f["all"] = (page.locator("[data-speaker]").count(),
+                        page.get_by_role("button", name=re.compile("^הצג עוד")).count())
+        except Exception as ex:
+            f["failed_at"] = str(ex).splitlines()[0]
+        facts[f"speakers@{w}"] = {k2: v for k2, v in f.items() if k2 not in ("open", "none", "dups", "dup_warning")}
+        n = len(rows)
+        checks[k + "the trainee home links the index; ONE v2_speakers, the user's token"] = \
+            f.get("home_link") == "#/speakers" and f.get("calls") == [({}, True)]
+        checks[k + "24 cards, «הצג עוד (N נוספים)», the count, the domains with counts, «ללא תחום» last"] = \
+            f.get("cards") == 24 and f.get("more") == f"הצג עוד ({n - 24} נוספים)" \
+            and (f.get("count") or "").startswith(f"{n} במאגר") and f.get("pills") == pills
+        op = f.get("open", "")
+        checks[k + "a card opens to its contact, institutional page, taught here, feedback and journal"] = \
+            "פרטי קשר: 050-0000001" in op and "תואר: ד״ר" in op and "אזור: ירושלים" in op \
+            and "לימד/ה אצלנו:" in op and "משמר #05 · שיעור לדוגמה" in op and "משוב שנרשם:" in op \
+            and "⭐⭐⭐⭐ שיעור א׳" in op and "פחות: קצת ארוך" in op and "יומן פניות (1)" in op \
+            and "📩 נשלחה פנייה · משמר #05 · חניך/ה לדוגמה · 1.12.2026 — התקשרנו" in op \
+            and f.get("link") == ["https://example.org/person"] and f.get("unsafe") == 0
+        first_pill = pills[0].rsplit(" (", 1)
+        m = int(first_pill[1].rstrip(")")) if len(first_pill) == 2 else -1
+        checks[k + "a domain narrows to its count, and lets go"] = \
+            f.get("picked") == ("true", f"{m} במאגר", min(m, 24)) \
+            and (f.get("released") or "").startswith(f"{n} במאגר")
+        checks[k + "a search narrows; two records under one name, both ⚠️, the card says why; none → «אין התאמות.»"] = \
+            len(f.get("dups") or []) == 2 and all("מרצה כפול ⚠️" in d for d in f["dups"]) \
+            and "יש 2 רשומות בשם הזה" in f.get("dup_warning", "") and "אין התאמות." in f.get("none", "")
+        checks[k + "«הצג עוד» to the end"] = f.get("more2") == min(48, n) and f.get("all") == (n, 0)
+        checks[k + "no sideways scroll, no page errors"] = f.get("overflowX", 1) <= 0 and not errors
+        ctx.close()
+
+    # the demo: its own file, nothing sent anywhere
+    ctx = browser.new_context(viewport={"width": 390, "height": 900}, locale="he-IL")
+    page = ctx.new_page()
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.url))
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{demo_base}/?demo#/speakers")
+    try:
+        page.locator("[data-speakers]").wait_for(timeout=8000)
+        g = {"cards": page.locator("[data-speaker]").count(), "banner": page.get_by_text("מצב הדגמה").count() > 0}
+    except Exception as ex:
+        g = {"failed_at": str(ex).splitlines()[0]}
+    facts["speakers demo"] = g
+    # the site's own files and its fonts (Google Fonts, as the privacy page says) — nothing else
+    checks["speakers demo: the index from the demo's file, under the demo note, nothing sent elsewhere"] = \
+        g.get("cards") == 24 and g.get("banner") and not errors and all(
+            u.startswith(demo_base) or urlparse(u).hostname in ("fonts.googleapis.com", "fonts.gstatic.com")
+            for u in sent)
+    ctx.close()
+
+    # a database without the door: said plainly
+    mock = DashMock(rpc_body=demo, sp_body=sp, sp_status=404)
+    ctx, page, errors = auth_page(browser, base, mock, 390, signed_in=True)
+    page.goto(base + "/#/speakers")
+    try:
+        page.get_by_text(re.compile("v2.sql")).first.wait_for(timeout=5000)
+        said = page.locator("main").inner_text()
+    except Exception as ex:
+        said = str(ex).splitlines()[0]
+    checks["speakers: an older database (no v2_speakers) → «run v2.sql again»"] = \
+        "להריץ שוב את v2.sql" in said
+    ctx.close()
+
+
+def check_reset(browser, demo_base: str, base: str, shots: Path, checks: dict, facts: dict) -> None:
+    """«⚠️ איפוס המשמר…» at the foot of the workfile: locked until the box is
+    ticked, then ONE v2_reset_evening for this evening, and the screen redrawn
+    from the answer — the template's tasks, no topic, back on the tasks tab,
+    the count said as the Streamlit toast said it. The instructor has it too;
+    the demo makes the change on the screen only."""
+    demo_home = json.loads((WEB / "src/demo.json").read_text(encoding="utf-8"))
+    wf = workfile_fixture()
+    mid = wf["mishmar"]["id"]
+    for viewer in ("trainee", "instructor"):
+        for w in WIDTHS if viewer == "trainee" else (390,):
+            mock = StructureMock(dict(json.loads(json.dumps(wf)), viewer=viewer),
+                                 rpc_body={"status": "instructor", "me": {"id": 100, "name": "מדריך/ה לדוגמה"},
+                                           "trainees": [], "mishmarim": []} if viewer == "instructor" else demo_home)
+            ctx, page, errors = wf_page(browser, base, mock, w, mid)
+            k = f"reset {viewer}@{w}: "
+            f: dict = {}
+            try:
+                page.locator("[data-reset]").wait_for(timeout=8000)
+                page.get_by_role("tab", name="הערב").click()            # from another tab: back to the tasks
+                btn = page.get_by_role("button", name="🗑 אפס את המשמר")
+                page.locator("[data-reset] summary").click()
+                f["locked"] = btn.is_disabled()
+                page.get_by_label(re.compile(f"לאפס את משמר #{mid:02d}")).check()
+                f["unlocked"] = btn.is_enabled()
+                if w == 390 and viewer == "trainee":
+                    page.screenshot(path=str(shots / f"v2-reset-{w}.png"), full_page=True)
+                btn.click()
+                page.locator("[role=status]").filter(has_text="המשמר אופס").wait_for(timeout=5000)
+                f["notice"] = page.locator("[role=status]").inner_text()
+                f["sent"] = mock.sent(RESET_DOOR)
+                f["after"] = page.evaluate("""() => ({
+                  tab: document.querySelector('[role=tab][aria-selected=true]')?.textContent,
+                  tasks: [...document.querySelectorAll('[data-task]')].length,
+                  topicCard: !!document.querySelector('#topic-new, input[name=topic]') ||
+                             document.body.innerText.includes('עוד לא נסגר'),
+                  ticked: document.querySelector('[data-reset] input[type=checkbox]')?.checked ?? null,
+                  open: document.querySelector('[data-reset]')?.open ?? null,
+                })""")
+            except Exception as ex:
+                f["failed_at"] = str(ex).splitlines()[0]
+            facts[f"reset {viewer}@{w}"] = f
+            res = len(wf["lessons"])
+            checks[k + "locked until the box is ticked; ONE v2_reset_evening for this evening"] = \
+                f.get("locked") is True and f.get("unlocked") is True and f.get("sent") == [{"p_mishmar_id": mid}]
+            checks[k + "the screen is the answer: the template's tasks, no topic, the tasks tab, the panel closed"] = \
+                f.get("after", {}).get("tab") == "המשימות" and f["after"]["tasks"] == len(TEMPLATE) \
+                and f["after"]["topicCard"] and f["after"]["open"] is False
+            checks[k + "said as the Streamlit toast said it"] = f.get("notice", "").startswith(
+                f"המשמר אופס · נמחקו {res} מקטעים, {len(wf['tasks'])} משימות · הוחזרו {len(TEMPLATE)} משימות מקוריות")
+            checks[k + "no page errors"] = not errors
+            ctx.close()
+
+    # the demo: the same change, on the screen only
+    ctx = browser.new_context(viewport={"width": 390, "height": 900}, locale="he-IL")
+    page = ctx.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{demo_base}/?demo#/m/{mid}")
+    g: dict = {}
+    try:
+        page.locator("[data-reset]").wait_for(timeout=8000)
+        g["before"] = page.locator("[data-task]").count()
+        page.locator("[data-reset] summary").click()
+        page.get_by_label(re.compile("לאפס את משמר")).check()
+        page.get_by_role("button", name="🗑 אפס את המשמר").click()
+        page.locator("[role=status]").filter(has_text="המשמר אופס").wait_for(timeout=5000)
+        # textContent: the day's own tasks sit in a folded group
+        g["tasks"] = page.locator("[data-task]").evaluate_all("els => els.map(e => e.textContent)")
+        page.reload()
+        page.locator("[data-reset]").wait_for(timeout=5000)
+        g["after_reload"] = page.locator("[data-task]").count()
+    except Exception as ex:
+        g["failed_at"] = str(ex).splitlines()[0]
+    facts["reset demo"] = {**g, "tasks": len(g.get("tasks") or [])}
+    checks["reset demo: the template on the screen, every task dated; a reload brings the evening back"] = \
+        len(g.get("tasks") or []) == len(TEMPLATE) and all(d in " ".join(g["tasks"]) for _, d in TEMPLATE) \
+        and all("🕒" in t for t in g["tasks"]) \
+        and g.get("after_reload") == g.get("before") and g.get("before", 0) > len(TEMPLATE) and not errors
+    ctx.close()
+
+
 def check_settings(browser, messy: str, badurl: str, shots: Path, checks: dict, facts: dict) -> None:
     """Hand-pasted settings: cleaned when they can be, named when they cannot —
     never a blank page."""
@@ -1900,6 +2378,9 @@ def main(argv: list[str]) -> int:
         check_structure(browser, demo_base, auth_base, shots, checks, facts)
         check_upload(browser, demo_base, auth_base, shots, checks, facts)
         check_after(browser, demo_base, auth_base, shots, checks, facts)
+        check_dashboard(browser, auth_base, shots, checks, facts)
+        check_speakers(browser, demo_base, auth_base, shots, checks, facts)
+        check_reset(browser, demo_base, auth_base, shots, checks, facts)
         check_settings(browser, serve(tmp / "messy", under), serve(tmp / "badurl", under),
                        shots, checks, facts)
         browser.close()

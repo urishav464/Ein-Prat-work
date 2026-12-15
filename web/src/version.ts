@@ -5,7 +5,7 @@
 // showing screens whose buttons answer «not saved». Bump it together with the
 // number in v2_ping(), in the same commit, whenever the site starts to depend
 // on a change to v2.sql.
-export const EXPECTED_V2 = 1;
+export const EXPECTED_V2 = 2;
 
 export function isStale(v2: unknown): boolean {
   return typeof v2 !== "number" || v2 < EXPECTED_V2;

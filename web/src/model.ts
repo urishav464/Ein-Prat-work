@@ -333,13 +333,13 @@ export function budgetSpeakers(wf: Workfile): string[] {
 export const TASK_CATEGORIES = ["נושא", "מרצים", "הזמנה", "כיבוד", "קישוט", "תוכן", "לוגיסטיקה", "יום המשמר", "אחרי"];
 
 // dm.is_chavurot — role OR format OR title
-export function isChavurot(l: Lesson): boolean {
+export function isChavurot(l: Pick<Lesson, "lesson_role" | "format" | "title">): boolean {
   return [l.lesson_role, l.format, l.title].some((v) => (v ?? "").includes("חבורות"))
     || (l.title ?? "").includes("חברותות");
 }
 
 // dm.is_panel — several speakers at once; a חבורות slot never is
-export function isPanel(l: Lesson): boolean {
+export function isPanel(l: Pick<Lesson, "lesson_role" | "format" | "title">): boolean {
   return !isChavurot(l) && [l.format, l.lesson_role, l.title].some((v) => (v ?? "").includes("פאנל"));
 }
 
@@ -422,4 +422,250 @@ export function recomputeTimes(lessons: Lesson[], start: string): Lesson[] {
     minutes += l.duration_minutes || (l.is_break ? 30 : 75);
     return { ...l, start_time: stamp, slot_order: i + 1 };
   });
+}
+
+// ---- stage 3 of leaving Streamlit: the instructor's dashboard
+// (app._dashboard_body over v2_private.dashboard_of) and the speaker index
+// (app.show_speaker_index over v2_speakers)
+
+// a slot as the board counts it — no person, no phone
+export interface DashSlot {
+  id: number;
+  mishmar_id: number;
+  is_break: boolean;
+  lesson_role: string | null;
+  format: string | null;
+  title: string | null;
+  speaker_name: string | null;
+}
+
+// the journal's who-and-when, newest first (dm.get_all_outreach) — no
+// trainee, no note
+export interface JournalLine {
+  speaker_id: number;
+  name: string;
+  mishmar_id: number | null;
+  status: string;
+  created_at: string;
+}
+
+export interface DashBudgetLine {
+  id: number;
+  mishmar_id: number;
+  expense_type: string;
+  description: string | null;
+  actual_cost: number;
+}
+
+export interface DashMishmar extends Mishmar {
+  start_time: string | null;
+  budget_used: number;
+}
+
+export interface Dashboard {
+  status: "instructor";
+  as_of: string;
+  v2?: number;
+  me: { id: number; name: string };
+  trainees: { id: number; name: string }[];
+  mishmarim: DashMishmar[];
+  tasks: Task[];
+  slots: DashSlot[];
+  journal: JournalLine[];
+  budget: DashBudgetLine[];
+}
+
+// dm.EVENING_START — the season's default opening hour
+export const EVENING_START = "20:00";
+
+// the dashboard's quarter hours, 18:00–21:45 (app._dashboard_body)
+export const START_TIMES: string[] = [18, 19, 20, 21].flatMap((h) =>
+  [0, 15, 30, 45].map((q) => `${String(h).padStart(2, "0")}:${String(q).padStart(2, "0")}`));
+
+// dm.split_title / v2_private.split_title — a title is not part of a name
+const TITLE_RE = /^\s*(ד[״"']ר|דר[׳']|פרופ[׳']?|פרופסור|הרב(?:נית)?|עו[״"']ד)\s+(.+)$/;
+
+// the name without its title, gershayim folded (dm.normalize_name) — how the
+// index matches a person to a slot's line, and how the board sees one person
+// on two evenings
+export function personKey(name: string | null | undefined): string {
+  const s = (name ?? "").trim();
+  const m = TITLE_RE.exec(s);
+  return (m ? m[2] : s).replace(/״/g, '"').replace(/׳/g, "'").trim();
+}
+
+// a slot whose speaker the board counts: not a break, not חבורות (dm.is_chavurot —
+// role OR format OR title; the Streamlit board read the role alone, so a round
+// marked in the format field counted as a slot with no speaker)
+export function speakerSlot(l: DashSlot): boolean {
+  return !l.is_break && !isChavurot(l);
+}
+
+// app._waiting_by_mishmar — approaches sitting at 📩: the newest line per
+// speaker decides (the journal is newest first)
+export function waitingByMishmar(journal: JournalLine[]): Map<number, number> {
+  const latest = new Map<number, JournalLine>();
+  for (const o of journal) if (!latest.has(o.speaker_id)) latest.set(o.speaker_id, o);
+  const out = new Map<number, number>();
+  for (const o of latest.values()) {
+    if (o.status.includes("📩") && o.mishmar_id) out.set(o.mishmar_id, (out.get(o.mishmar_id) ?? 0) + 1);
+  }
+  return out;
+}
+
+export interface Attention {
+  noTopic: { m: DashMishmar; days: number }[];
+  openSlots: { m: DashMishmar; days: number; n: number }[];
+  collisions: { name: string; ids: number[] }[];
+  waiting: { name: string; days: number }[];
+  total: number;
+}
+
+// app._needs_attention — the four things that stall an evening and no task
+// board shows: no topic three weeks before, slots with no speaker two weeks
+// before, one person on two evenings, an approach unanswered ten days. Two
+// differences, both fixes: the journal carries the speaker's name (the
+// Streamlit board read a key the view does not have, so its journal half never
+// counted), and a person is matched without their title, a panel line split
+// into its people.
+export function needsAttention(mishmarim: DashMishmar[], slots: DashSlot[], journal: JournalLine[],
+                               today: Date): Attention {
+  const days = new Map<number, number>();
+  for (const m of mishmarim) {
+    const d = parseDate(m.gregorian_date);
+    if (d && d >= today) days.set(m.id, daysBetween(today, d));
+  }
+  const upcoming = mishmarim.filter((m) => days.has(m.id));
+  const noTopic = upcoming.filter((m) => !m.topic && days.get(m.id)! <= 21)
+    .map((m) => ({ m, days: days.get(m.id)! }));
+  const openSlots = upcoming.filter((m) => days.get(m.id)! <= 14)
+    .map((m) => ({ m, days: days.get(m.id)!,
+                   n: slots.filter((l) => l.mishmar_id === m.id && speakerSlot(l) && !l.speaker_name).length }))
+    .filter((x) => x.n > 0);
+
+  const seen = new Map<string, { name: string; ids: Set<number> }>();
+  const note = (name: string, mid: number) => {
+    const k = personKey(name);
+    if (!k) return;
+    const at = seen.get(k) ?? { name: name.trim(), ids: new Set<number>() };
+    at.ids.add(mid);
+    seen.set(k, at);
+  };
+  for (const l of slots) for (const n of (l.speaker_name ?? "").split(PANEL_SEP)) note(n, l.mishmar_id);
+  for (const o of journal) if (o.mishmar_id) note(o.name, o.mishmar_id);
+  const collisions = [...seen.values()].filter((x) => x.ids.size > 1)
+    .map((x) => ({ name: x.name, ids: [...x.ids].sort((a, b) => a - b) })).slice(0, 6);
+
+  const latest = new Map<number, JournalLine>();
+  for (const o of journal) if (!latest.has(o.speaker_id)) latest.set(o.speaker_id, o);
+  const waiting: { name: string; days: number }[] = [];
+  for (const o of latest.values()) {
+    if (!o.status.includes("📩")) continue;
+    const when = parseDate(o.created_at.slice(0, 10));
+    if (when && daysBetween(when, today) >= 10) waiting.push({ name: o.name, days: daysBetween(when, today) });
+  }
+  const shownWaiting = waiting.slice(0, 6);
+  return { noTopic, openSlots, collisions, waiting: shownWaiting,
+           total: noTopic.length + openSlots.length + collisions.length + shownWaiting.length };
+}
+
+export interface BudgetSummary {
+  per: { m: DashMishmar; spent: number; past: boolean }[];
+  totalSpent: number;
+  pastCount: number;
+  pastSpent: number;
+  avgPerPast: number | null;      // null: no evening has happened yet — not «costs nothing»
+}
+
+// dm.get_budget_summary — the average over the evenings already behind us
+export function budgetSummary(mishmarim: DashMishmar[], today: Date): BudgetSummary {
+  const per = mishmarim.map((m) => {
+    const d = parseDate(m.gregorian_date);
+    return { m, spent: Number(m.budget_used || 0), past: Boolean(d && d < today) };
+  });
+  const past = per.filter((r) => r.past);
+  const pastSpent = past.reduce((s, r) => s + r.spent, 0);
+  return { per, totalSpent: per.reduce((s, r) => s + r.spent, 0), pastCount: past.length, pastSpent,
+           avgPerPast: past.length ? pastSpent / past.length : null };
+}
+
+// ---- the speaker index (v2_speakers)
+
+export interface IndexSpeaker {
+  id: number;
+  name: string;
+  title: string | null;
+  expertise_topics: string | null;
+  domains: string[];
+  lesson_fit: string | null;
+  region: string | null;
+  contact: string | null;
+  notes: string | null;
+  verification_url: string | null;
+  journal: { status: string; mishmar_id: number | null; student_name: string | null; note: string | null;
+             created_at: string }[];
+  taught: { mishmar_id: number; title: string | null }[];
+  feedback: { mishmar_id: number; lesson_title: string | null; rating: number | null; what_worked: string | null;
+              what_didnt: string | null }[];
+}
+
+export interface SpeakerIndex {
+  status: "ok";
+  as_of: string;
+  viewer: "trainee" | "instructor";
+  speakers: IndexSpeaker[];
+}
+
+export const NO_DOMAIN = "ללא תחום";
+
+// dm.display_name — the title back in front of the name
+export function displayName(s: { name: string; title: string | null }): string {
+  return s.title ? `${s.title} ${s.name}` : s.name;
+}
+
+// app.show_speaker_index's filter: the search in the name (gershayim folded),
+// the topics, the domains and the notes; then one domain, or the unclassified
+export function filterSpeakers(rows: IndexSpeaker[], query: string, domain: string | null): IndexSpeaker[] {
+  const fold = (x: string) => x.replace(/״/g, '"').replace(/׳/g, "'").toLowerCase();
+  const q = fold(query.trim());
+  let out = rows;
+  if (q) {
+    out = out.filter((r) =>
+      fold(displayName(r)).includes(q)
+      || (r.expertise_topics ?? "").toLowerCase().includes(q)
+      || r.domains.join(", ").toLowerCase().includes(q)
+      || (r.notes ?? "").toLowerCase().includes(q));
+  }
+  if (domain === NO_DOMAIN) return out.filter((r) => !r.domains.length);
+  if (domain) return out.filter((r) => r.domains.includes(domain));
+  return out;
+}
+
+// the domains with their counts, most used first; the unclassified last
+export function domainCounts(rows: IndexSpeaker[]): { domain: string; n: number }[] {
+  const counts = new Map<string, number>();
+  for (const r of rows) for (const d of r.domains) counts.set(d, (counts.get(d) ?? 0) + 1);
+  const out = [...counts.entries()].map(([domain, n]) => ({ domain, n }))
+    .sort((a, b) => b.n - a.n || (a.domain < b.domain ? -1 : a.domain > b.domain ? 1 : 0));
+  const none = rows.filter((r) => !r.domains.length).length;
+  return none ? [...out, { domain: NO_DOMAIN, n: none }] : out;
+}
+
+// ---- «⚠️ איפוס המשמר» (dm.DEFAULT_TASK_TEMPLATE, dm.DEADLINE_OFFSETS_DAYS):
+// what the demo puts back on an evening it resets — the database does it on the site
+export const TASK_TEMPLATE: [string, string][] = [
+  ["נושא", "סגירת נושא"], ["הזמנה", "הזמנה — עיצוב והפצה"], ["כיבוד", "כיבוד להפסקות"],
+  ["יום המשמר", "סידור הבית מדרש"], ["יום המשמר", "קבלת פנים ופתיחה"],
+  ["יום המשמר", "מתנות למרצים אשר הגיעו בחינם"], ["אחרי", "משוב וסיכום"],
+];
+const DEADLINE_OFFSETS: Record<string, number> = {
+  "נושא": 21, "מרצים": 14, "הזמנה": 7, "כיבוד": 7, "קישוט": 7, "תוכן": 7, "לוגיסטיקה": 0, "יום המשמר": 0, "אחרי": -7,
+};
+
+// dm.compute_due_date — no offset for the category, no date
+export function dueDate(gregorian: string, category: string): string | null {
+  const d = parseDate(gregorian);
+  const days = DEADLINE_OFFSETS[category];
+  if (!d || days === undefined) return null;
+  return new Date(d.getTime() - days * 86_400_000).toISOString().slice(0, 10);
 }

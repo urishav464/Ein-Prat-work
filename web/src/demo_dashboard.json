@@ -1,0 +1,1975 @@
+{
+ "me": {
+  "id": 100,
+  "name": "מדריך/ה לדוגמה"
+ },
+ "v2": 2,
+ "as_of": "2026-12-15",
+ "slots": [
+  {
+   "id": 15,
+   "title": "מקטע זר",
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 1,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 16,
+   "title": "מקטע המאגר",
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 1,
+   "lesson_role": null,
+   "speaker_name": "מרצה 1 · מרצה 2"
+  },
+  {
+   "id": 1,
+   "title": null,
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 3,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 2,
+   "title": null,
+   "format": null,
+   "is_break": true,
+   "mishmar_id": 3,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 3,
+   "title": null,
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 3,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 4,
+   "title": null,
+   "format": null,
+   "is_break": true,
+   "mishmar_id": 3,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 5,
+   "title": null,
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 3,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 6,
+   "title": null,
+   "format": null,
+   "is_break": true,
+   "mishmar_id": 3,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 7,
+   "title": null,
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 3,
+   "lesson_role": "חבורות",
+   "speaker_name": null
+  },
+  {
+   "id": 8,
+   "title": null,
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 5,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 9,
+   "title": null,
+   "format": null,
+   "is_break": true,
+   "mishmar_id": 5,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 10,
+   "title": null,
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 5,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 11,
+   "title": null,
+   "format": null,
+   "is_break": true,
+   "mishmar_id": 5,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 12,
+   "title": null,
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 5,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 13,
+   "title": null,
+   "format": null,
+   "is_break": true,
+   "mishmar_id": 5,
+   "lesson_role": null,
+   "speaker_name": null
+  },
+  {
+   "id": 14,
+   "title": null,
+   "format": null,
+   "is_break": false,
+   "mishmar_id": 5,
+   "lesson_role": "חבורות",
+   "speaker_name": null
+  }
+ ],
+ "tasks": [
+  {
+   "id": 1,
+   "status": "DONE",
+   "category": "תוכן",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "**מי הבוגרים שמובילים את החבורות?** (שני סבבים)"
+  },
+  {
+   "id": 2,
+   "status": "DONE",
+   "category": "תוכן",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "תוכן ומקורות לחבורות — סבב א׳"
+  },
+  {
+   "id": 3,
+   "status": "DONE",
+   "category": "תוכן",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "תוכן ומקורות לחבורות — סבב ב׳"
+  },
+  {
+   "id": 4,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "הזמנת הבוגרים עצמם — רשימה ואיך מזמינים"
+  },
+  {
+   "id": 5,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "הזמנה — הפצה"
+  },
+  {
+   "id": 6,
+   "status": "DONE",
+   "category": "כיבוד",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "כיבוד להפסקה"
+  },
+  {
+   "id": 7,
+   "status": "DONE",
+   "category": "יום המשמר",
+   "due_date": "2026-09-03",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "חדרים לחבורות (כמה חדרים צריך?)"
+  },
+  {
+   "id": 8,
+   "status": "DONE",
+   "category": "יום המשמר",
+   "due_date": "2026-09-03",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "סידור חדרי חבורות *(ביום המשמר)*"
+  },
+  {
+   "id": 9,
+   "status": "DONE",
+   "category": "יום המשמר",
+   "due_date": "2026-09-03",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "קבלת פני הבוגרים *(ביום המשמר)*"
+  },
+  {
+   "id": 11,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-09-10",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "סיכום ולקחים *(אחרי)*"
+  },
+  {
+   "id": 12,
+   "status": "DONE",
+   "category": "תוכן",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "סגירת לוח זמנים"
+  },
+  {
+   "id": 13,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 1,
+   "task_description": "הזמנה — עיצוב"
+  },
+  {
+   "id": 173,
+   "status": "TO DO",
+   "category": "מרצים",
+   "due_date": "2026-08-20",
+   "lesson_id": 15,
+   "mishmar_id": 1,
+   "task_description": "סגירת מרצה — שיעור 1"
+  },
+  {
+   "id": 174,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-08-27",
+   "lesson_id": 15,
+   "mishmar_id": 1,
+   "task_description": "דף מקורות — שיעור 1"
+  },
+  {
+   "id": 14,
+   "status": "DONE",
+   "category": "נושא",
+   "due_date": "2026-08-27",
+   "lesson_id": null,
+   "mishmar_id": 2,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 15,
+   "status": "DONE",
+   "category": "קישוט",
+   "due_date": "2026-09-10",
+   "lesson_id": null,
+   "mishmar_id": 2,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 16,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-09-10",
+   "lesson_id": null,
+   "mishmar_id": 2,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 17,
+   "status": "DONE",
+   "category": "כיבוד",
+   "due_date": "2026-09-10",
+   "lesson_id": null,
+   "mishmar_id": 2,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 18,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-09-10",
+   "lesson_id": null,
+   "mishmar_id": 2,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 19,
+   "status": "DONE",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 2,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 20,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-09-24",
+   "lesson_id": null,
+   "mishmar_id": 2,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 21,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-09-24",
+   "lesson_id": null,
+   "mishmar_id": 2,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 22,
+   "status": "DONE",
+   "category": "נושא",
+   "due_date": "2026-09-03",
+   "lesson_id": null,
+   "mishmar_id": 3,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 23,
+   "status": "DONE",
+   "category": "קישוט",
+   "due_date": "2026-09-17",
+   "lesson_id": null,
+   "mishmar_id": 3,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 24,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-09-17",
+   "lesson_id": null,
+   "mishmar_id": 3,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 25,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2026-09-17",
+   "lesson_id": null,
+   "mishmar_id": 3,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 26,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-09-17",
+   "lesson_id": null,
+   "mishmar_id": 3,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 27,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 3,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 28,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-10-01",
+   "lesson_id": null,
+   "mishmar_id": 3,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 29,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-10-01",
+   "lesson_id": null,
+   "mishmar_id": 3,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 150,
+   "status": "TO DO",
+   "category": "מרצים",
+   "due_date": "2026-09-10",
+   "lesson_id": 1,
+   "mishmar_id": 3,
+   "task_description": "סגירת מרצה — שיעור 1"
+  },
+  {
+   "id": 151,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-09-17",
+   "lesson_id": 1,
+   "mishmar_id": 3,
+   "task_description": "דף מקורות — שיעור 1"
+  },
+  {
+   "id": 152,
+   "status": "TO DO",
+   "category": "מרצים",
+   "due_date": "2026-09-10",
+   "lesson_id": 3,
+   "mishmar_id": 3,
+   "task_description": "סגירת מרצה — שיעור 2"
+  },
+  {
+   "id": 153,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-09-17",
+   "lesson_id": 3,
+   "mishmar_id": 3,
+   "task_description": "דף מקורות — שיעור 2"
+  },
+  {
+   "id": 154,
+   "status": "TO DO",
+   "category": "מרצים",
+   "due_date": "2026-09-10",
+   "lesson_id": 5,
+   "mishmar_id": 3,
+   "task_description": "סגירת מרצה — שיעור 3"
+  },
+  {
+   "id": 155,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-09-17",
+   "lesson_id": 5,
+   "mishmar_id": 3,
+   "task_description": "דף מקורות — שיעור 3"
+  },
+  {
+   "id": 156,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-09-17",
+   "lesson_id": 7,
+   "mishmar_id": 3,
+   "task_description": "מי מעביר את התוכן — חבורות"
+  },
+  {
+   "id": 157,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-09-17",
+   "lesson_id": 7,
+   "mishmar_id": 3,
+   "task_description": "דפי מקורות למעבירי החבורות"
+  },
+  {
+   "id": 158,
+   "status": "TO DO",
+   "category": "לוגיסטיקה",
+   "due_date": "2026-09-24",
+   "lesson_id": 7,
+   "mishmar_id": 3,
+   "task_description": "חלוקת חללים למעבירי החבורות"
+  },
+  {
+   "id": 30,
+   "status": "DONE",
+   "category": "נושא",
+   "due_date": "2026-09-17",
+   "lesson_id": null,
+   "mishmar_id": 4,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 31,
+   "status": "DONE",
+   "category": "קישוט",
+   "due_date": "2026-10-01",
+   "lesson_id": null,
+   "mishmar_id": 4,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 32,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-10-01",
+   "lesson_id": null,
+   "mishmar_id": 4,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 33,
+   "status": "DONE",
+   "category": "כיבוד",
+   "due_date": "2026-10-01",
+   "lesson_id": null,
+   "mishmar_id": 4,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 34,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-10-01",
+   "lesson_id": null,
+   "mishmar_id": 4,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 35,
+   "status": "DONE",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 4,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 36,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-10-15",
+   "lesson_id": null,
+   "mishmar_id": 4,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 37,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-10-15",
+   "lesson_id": null,
+   "mishmar_id": 4,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 38,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2026-09-24",
+   "lesson_id": null,
+   "mishmar_id": 5,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 39,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2026-10-08",
+   "lesson_id": null,
+   "mishmar_id": 5,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 40,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-10-08",
+   "lesson_id": null,
+   "mishmar_id": 5,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 41,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2026-10-08",
+   "lesson_id": null,
+   "mishmar_id": 5,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 42,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-10-08",
+   "lesson_id": null,
+   "mishmar_id": 5,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 43,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 5,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 44,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-10-22",
+   "lesson_id": null,
+   "mishmar_id": 5,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 45,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-10-22",
+   "lesson_id": null,
+   "mishmar_id": 5,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 159,
+   "status": "TO DO",
+   "category": "מרצים",
+   "due_date": "2026-10-01",
+   "lesson_id": 8,
+   "mishmar_id": 5,
+   "task_description": "סגירת מרצה — שיעור 1"
+  },
+  {
+   "id": 160,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-10-08",
+   "lesson_id": 8,
+   "mishmar_id": 5,
+   "task_description": "דף מקורות — שיעור 1"
+  },
+  {
+   "id": 161,
+   "status": "TO DO",
+   "category": "מרצים",
+   "due_date": "2026-10-01",
+   "lesson_id": 10,
+   "mishmar_id": 5,
+   "task_description": "סגירת מרצה — שיעור 2"
+  },
+  {
+   "id": 162,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-10-08",
+   "lesson_id": 10,
+   "mishmar_id": 5,
+   "task_description": "דף מקורות — שיעור 2"
+  },
+  {
+   "id": 163,
+   "status": "TO DO",
+   "category": "מרצים",
+   "due_date": "2026-10-01",
+   "lesson_id": 12,
+   "mishmar_id": 5,
+   "task_description": "סגירת מרצה — שיעור 3"
+  },
+  {
+   "id": 164,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-10-08",
+   "lesson_id": 12,
+   "mishmar_id": 5,
+   "task_description": "דף מקורות — שיעור 3"
+  },
+  {
+   "id": 165,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-10-08",
+   "lesson_id": 14,
+   "mishmar_id": 5,
+   "task_description": "מי מעביר את התוכן — חבורות"
+  },
+  {
+   "id": 166,
+   "status": "TO DO",
+   "category": "תוכן",
+   "due_date": "2026-10-08",
+   "lesson_id": 14,
+   "mishmar_id": 5,
+   "task_description": "דפי מקורות למעבירי החבורות"
+  },
+  {
+   "id": 167,
+   "status": "TO DO",
+   "category": "לוגיסטיקה",
+   "due_date": "2026-10-15",
+   "lesson_id": 14,
+   "mishmar_id": 5,
+   "task_description": "חלוקת חללים למעבירי החבורות"
+  },
+  {
+   "id": 46,
+   "status": "DONE",
+   "category": "נושא",
+   "due_date": "2026-10-01",
+   "lesson_id": null,
+   "mishmar_id": 6,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 47,
+   "status": "DONE",
+   "category": "קישוט",
+   "due_date": "2026-10-15",
+   "lesson_id": null,
+   "mishmar_id": 6,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 48,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-10-15",
+   "lesson_id": null,
+   "mishmar_id": 6,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 49,
+   "status": "DONE",
+   "category": "כיבוד",
+   "due_date": "2026-10-15",
+   "lesson_id": null,
+   "mishmar_id": 6,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 50,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-10-15",
+   "lesson_id": null,
+   "mishmar_id": 6,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 51,
+   "status": "DONE",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 6,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 52,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-10-29",
+   "lesson_id": null,
+   "mishmar_id": 6,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 53,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-10-29",
+   "lesson_id": null,
+   "mishmar_id": 6,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 54,
+   "status": "DONE",
+   "category": "נושא",
+   "due_date": "2026-10-08",
+   "lesson_id": null,
+   "mishmar_id": 7,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 55,
+   "status": "DONE",
+   "category": "קישוט",
+   "due_date": "2026-10-22",
+   "lesson_id": null,
+   "mishmar_id": 7,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 56,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-10-22",
+   "lesson_id": null,
+   "mishmar_id": 7,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 57,
+   "status": "DONE",
+   "category": "כיבוד",
+   "due_date": "2026-10-22",
+   "lesson_id": null,
+   "mishmar_id": 7,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 58,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-10-22",
+   "lesson_id": null,
+   "mishmar_id": 7,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 59,
+   "status": "DONE",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 7,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 60,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-11-05",
+   "lesson_id": null,
+   "mishmar_id": 7,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 61,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-11-05",
+   "lesson_id": null,
+   "mishmar_id": 7,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 62,
+   "status": "DONE",
+   "category": "נושא",
+   "due_date": "2026-10-22",
+   "lesson_id": null,
+   "mishmar_id": 9,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 63,
+   "status": "DONE",
+   "category": "קישוט",
+   "due_date": "2026-11-05",
+   "lesson_id": null,
+   "mishmar_id": 9,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 64,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-11-05",
+   "lesson_id": null,
+   "mishmar_id": 9,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 65,
+   "status": "DONE",
+   "category": "כיבוד",
+   "due_date": "2026-11-05",
+   "lesson_id": null,
+   "mishmar_id": 9,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 66,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-11-05",
+   "lesson_id": null,
+   "mishmar_id": 9,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 67,
+   "status": "DONE",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 9,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 68,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-11-19",
+   "lesson_id": null,
+   "mishmar_id": 9,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 69,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-11-19",
+   "lesson_id": null,
+   "mishmar_id": 9,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 70,
+   "status": "DONE",
+   "category": "נושא",
+   "due_date": "2026-10-29",
+   "lesson_id": null,
+   "mishmar_id": 10,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 71,
+   "status": "DONE",
+   "category": "קישוט",
+   "due_date": "2026-11-12",
+   "lesson_id": null,
+   "mishmar_id": 10,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 72,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-11-12",
+   "lesson_id": null,
+   "mishmar_id": 10,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 73,
+   "status": "DONE",
+   "category": "כיבוד",
+   "due_date": "2026-11-12",
+   "lesson_id": null,
+   "mishmar_id": 10,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 74,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-11-12",
+   "lesson_id": null,
+   "mishmar_id": 10,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 75,
+   "status": "DONE",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 10,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 76,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-11-26",
+   "lesson_id": null,
+   "mishmar_id": 10,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 77,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-11-26",
+   "lesson_id": null,
+   "mishmar_id": 10,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 78,
+   "status": "DONE",
+   "category": "נושא",
+   "due_date": "2026-11-12",
+   "lesson_id": null,
+   "mishmar_id": 12,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 79,
+   "status": "DONE",
+   "category": "קישוט",
+   "due_date": "2026-11-26",
+   "lesson_id": null,
+   "mishmar_id": 12,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 80,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-11-26",
+   "lesson_id": null,
+   "mishmar_id": 12,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 81,
+   "status": "DONE",
+   "category": "כיבוד",
+   "due_date": "2026-11-26",
+   "lesson_id": null,
+   "mishmar_id": 12,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 82,
+   "status": "DONE",
+   "category": "הזמנה",
+   "due_date": "2026-11-26",
+   "lesson_id": null,
+   "mishmar_id": 12,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 83,
+   "status": "DONE",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 12,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 84,
+   "status": "DONE",
+   "category": "אחרי",
+   "due_date": "2026-12-10",
+   "lesson_id": null,
+   "mishmar_id": 12,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 85,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-12-10",
+   "lesson_id": null,
+   "mishmar_id": 12,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 86,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2026-11-26",
+   "lesson_id": null,
+   "mishmar_id": 14,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 87,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2026-12-10",
+   "lesson_id": null,
+   "mishmar_id": 14,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 88,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-12-10",
+   "lesson_id": null,
+   "mishmar_id": 14,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 89,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2026-12-10",
+   "lesson_id": null,
+   "mishmar_id": 14,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 90,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-12-10",
+   "lesson_id": null,
+   "mishmar_id": 14,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 91,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 14,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 92,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-12-24",
+   "lesson_id": null,
+   "mishmar_id": 14,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 93,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-12-24",
+   "lesson_id": null,
+   "mishmar_id": 14,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 94,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2026-12-03",
+   "lesson_id": null,
+   "mishmar_id": 15,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 95,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2026-12-17",
+   "lesson_id": null,
+   "mishmar_id": 15,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 96,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-12-17",
+   "lesson_id": null,
+   "mishmar_id": 15,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 97,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2026-12-17",
+   "lesson_id": null,
+   "mishmar_id": 15,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 98,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-12-17",
+   "lesson_id": null,
+   "mishmar_id": 15,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 99,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 15,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 100,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-12-31",
+   "lesson_id": null,
+   "mishmar_id": 15,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 101,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2026-12-31",
+   "lesson_id": null,
+   "mishmar_id": 15,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 102,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2026-12-17",
+   "lesson_id": null,
+   "mishmar_id": 16,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 103,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2026-12-31",
+   "lesson_id": null,
+   "mishmar_id": 16,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 104,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-12-31",
+   "lesson_id": null,
+   "mishmar_id": 16,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 105,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2026-12-31",
+   "lesson_id": null,
+   "mishmar_id": 16,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 106,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2026-12-31",
+   "lesson_id": null,
+   "mishmar_id": 16,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 107,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 16,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 108,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-01-14",
+   "lesson_id": null,
+   "mishmar_id": 16,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 109,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-01-14",
+   "lesson_id": null,
+   "mishmar_id": 16,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 110,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2026-12-24",
+   "lesson_id": null,
+   "mishmar_id": 17,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 111,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2027-01-07",
+   "lesson_id": null,
+   "mishmar_id": 17,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 112,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-01-07",
+   "lesson_id": null,
+   "mishmar_id": 17,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 113,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2027-01-07",
+   "lesson_id": null,
+   "mishmar_id": 17,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 114,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-01-07",
+   "lesson_id": null,
+   "mishmar_id": 17,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 115,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 17,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 116,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-01-21",
+   "lesson_id": null,
+   "mishmar_id": 17,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 117,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-01-21",
+   "lesson_id": null,
+   "mishmar_id": 17,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 118,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2026-12-31",
+   "lesson_id": null,
+   "mishmar_id": 18,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 119,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2027-01-14",
+   "lesson_id": null,
+   "mishmar_id": 18,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 120,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-01-14",
+   "lesson_id": null,
+   "mishmar_id": 18,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 121,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2027-01-14",
+   "lesson_id": null,
+   "mishmar_id": 18,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 122,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-01-14",
+   "lesson_id": null,
+   "mishmar_id": 18,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 123,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 18,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 124,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-01-28",
+   "lesson_id": null,
+   "mishmar_id": 18,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 125,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-01-28",
+   "lesson_id": null,
+   "mishmar_id": 18,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 126,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2027-01-07",
+   "lesson_id": null,
+   "mishmar_id": 19,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 127,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2027-01-21",
+   "lesson_id": null,
+   "mishmar_id": 19,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 128,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-01-21",
+   "lesson_id": null,
+   "mishmar_id": 19,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 129,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2027-01-21",
+   "lesson_id": null,
+   "mishmar_id": 19,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 130,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-01-21",
+   "lesson_id": null,
+   "mishmar_id": 19,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 131,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 19,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 132,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-02-04",
+   "lesson_id": null,
+   "mishmar_id": 19,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 133,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-02-04",
+   "lesson_id": null,
+   "mishmar_id": 19,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 134,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2027-01-14",
+   "lesson_id": null,
+   "mishmar_id": 20,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 135,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2027-01-28",
+   "lesson_id": null,
+   "mishmar_id": 20,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 136,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-01-28",
+   "lesson_id": null,
+   "mishmar_id": 20,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 137,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2027-01-28",
+   "lesson_id": null,
+   "mishmar_id": 20,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 138,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-01-28",
+   "lesson_id": null,
+   "mishmar_id": 20,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 139,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 20,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 140,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-02-11",
+   "lesson_id": null,
+   "mishmar_id": 20,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 141,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-02-11",
+   "lesson_id": null,
+   "mishmar_id": 20,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  },
+  {
+   "id": 142,
+   "status": "TO DO",
+   "category": "נושא",
+   "due_date": "2027-01-21",
+   "lesson_id": null,
+   "mishmar_id": 21,
+   "task_description": "סגירת נושא"
+  },
+  {
+   "id": 143,
+   "status": "TO DO",
+   "category": "קישוט",
+   "due_date": "2027-02-04",
+   "lesson_id": null,
+   "mishmar_id": 21,
+   "task_description": "תכנון קישוט וחלוקת משימות"
+  },
+  {
+   "id": 144,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-02-04",
+   "lesson_id": null,
+   "mishmar_id": 21,
+   "task_description": "עיצוב הזמנה (קנבה)"
+  },
+  {
+   "id": 145,
+   "status": "TO DO",
+   "category": "כיבוד",
+   "due_date": "2027-02-04",
+   "lesson_id": null,
+   "mishmar_id": 21,
+   "task_description": "רשימת קניות"
+  },
+  {
+   "id": 146,
+   "status": "TO DO",
+   "category": "הזמנה",
+   "due_date": "2027-02-04",
+   "lesson_id": null,
+   "mishmar_id": 21,
+   "task_description": "הדפסה/רכישה"
+  },
+  {
+   "id": 147,
+   "status": "TO DO",
+   "category": null,
+   "due_date": null,
+   "lesson_id": null,
+   "mishmar_id": 21,
+   "task_description": "סידור הבית מדרש"
+  },
+  {
+   "id": 148,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-02-18",
+   "lesson_id": null,
+   "mishmar_id": 21,
+   "task_description": "עדכון מאגר המרצים באפליקציה — סטטוסים, אזור, פרטי קשר"
+  },
+  {
+   "id": 149,
+   "status": "TO DO",
+   "category": "אחרי",
+   "due_date": "2027-02-18",
+   "lesson_id": null,
+   "mishmar_id": 21,
+   "task_description": "משוב על המשמר — דירוג השיעורים והמרצים *(אחרי)*"
+  }
+ ],
+ "budget": [],
+ "status": "instructor",
+ "journal": [
+  {
+   "name": "מרצה 3",
+   "status": "📩 נשלחה פנייה",
+   "created_at": "2026-12-15T06:36:36.035778+00:00",
+   "mishmar_id": 5,
+   "speaker_id": 50
+  },
+  {
+   "name": "מרצה 4",
+   "status": "📩 נשלחה פנייה",
+   "created_at": "2026-12-15T06:36:35.913491+00:00",
+   "mishmar_id": 1,
+   "speaker_id": 49
+  },
+  {
+   "name": "מרצה 5",
+   "status": "📩 נשלחה פנייה",
+   "created_at": "2026-12-15T06:36:35.896991+00:00",
+   "mishmar_id": 5,
+   "speaker_id": 48
+  }
+ ],
+ "trainees": [
+  {
+   "id": 1,
+   "name": "חניך/ה 1"
+  },
+  {
+   "id": 2,
+   "name": "חניך/ה 2"
+  },
+  {
+   "id": 3,
+   "name": "חניך/ה 3"
+  },
+  {
+   "id": 5,
+   "name": "חניך/ה 4"
+  },
+  {
+   "id": 4,
+   "name": "חניך/ה 5"
+  },
+  {
+   "id": 6,
+   "name": "חניך/ה 6"
+  },
+  {
+   "id": 7,
+   "name": "חניך/ה 7"
+  },
+  {
+   "id": 8,
+   "name": "חניך/ה 8"
+  }
+ ],
+ "mishmarim": [
+  {
+   "id": 1,
+   "topic": null,
+   "owners": [],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "כ״א אלול תשפ״ו",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "3.9.2026",
+   "is_staff_built": true
+  },
+  {
+   "id": 2,
+   "topic": null,
+   "owners": [],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "ו׳ תשרי תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "17.9.2026",
+   "is_staff_built": true
+  },
+  {
+   "id": 3,
+   "topic": "נושא בדיקה — זיכרון ושכחה",
+   "owners": [
+    "חניך/ה 5",
+    "חניך/ה 8"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "י״ג תשרי תשפ״ז",
+   "mishmar_type": "חיצוני",
+   "gregorian_date": "24.9.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 4,
+   "topic": null,
+   "owners": [
+    "חניך/ה 3",
+    "חניך/ה 6"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "כ״ז תשרי תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "8.10.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 5,
+   "topic": "נושא בדיקה — גבולות הסמכות",
+   "owners": [
+    "חניך/ה 2",
+    "חניך/ה 4"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "ד׳ חשון תשפ״ז",
+   "mishmar_type": "חיצוני",
+   "gregorian_date": "15.10.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 6,
+   "topic": null,
+   "owners": [
+    "חניך/ה 1",
+    "חניך/ה 8"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "י״א חשון תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "22.10.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 7,
+   "topic": null,
+   "owners": [
+    "חניך/ה 5",
+    "חניך/ה 7"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "י״ח חשון תשפ״ז",
+   "mishmar_type": "חיצוני",
+   "gregorian_date": "29.10.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 9,
+   "topic": null,
+   "owners": [
+    "חניך/ה 1",
+    "חניך/ה 3"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "ב׳ כסלו תשפ״ז",
+   "mishmar_type": "חיצוני",
+   "gregorian_date": "12.11.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 10,
+   "topic": null,
+   "owners": [
+    "חניך/ה 2",
+    "חניך/ה 6"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "ט׳ כסלו תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "19.11.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 12,
+   "topic": null,
+   "owners": [
+    "חניך/ה 4",
+    "חניך/ה 5"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "כ״ג כסלו תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "3.12.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 14,
+   "topic": null,
+   "owners": [
+    "חניך/ה 6",
+    "חניך/ה 7"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "ז׳ טבת תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "17.12.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 15,
+   "topic": null,
+   "owners": [
+    "חניך/ה 1",
+    "חניך/ה 4"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "י״ד טבת תשפ״ז",
+   "mishmar_type": "חיצוני",
+   "gregorian_date": "24.12.2026",
+   "is_staff_built": false
+  },
+  {
+   "id": 16,
+   "topic": null,
+   "owners": [
+    "חניך/ה 2",
+    "חניך/ה 7"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "כ״ח טבת תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "7.1.2027",
+   "is_staff_built": false
+  },
+  {
+   "id": 17,
+   "topic": null,
+   "owners": [
+    "חניך/ה 3",
+    "חניך/ה 8"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "ו׳ שבט תשפ״ז",
+   "mishmar_type": "חיצוני",
+   "gregorian_date": "14.1.2027",
+   "is_staff_built": false
+  },
+  {
+   "id": 18,
+   "topic": null,
+   "owners": [
+    "חניך/ה 1",
+    "חניך/ה 6"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "י״ג שבט תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "21.1.2027",
+   "is_staff_built": false
+  },
+  {
+   "id": 19,
+   "topic": null,
+   "owners": [
+    "חניך/ה 4",
+    "חניך/ה 7"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "כ׳ שבט תשפ״ז",
+   "mishmar_type": "חיצוני",
+   "gregorian_date": "28.1.2027",
+   "is_staff_built": false
+  },
+  {
+   "id": 20,
+   "topic": null,
+   "owners": [
+    "חניך/ה 2",
+    "חניך/ה 8"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "כ״ז שבט תשפ״ז",
+   "mishmar_type": "פנימי",
+   "gregorian_date": "4.2.2027",
+   "is_staff_built": false
+  },
+  {
+   "id": 21,
+   "topic": null,
+   "owners": [
+    "חניך/ה 3",
+    "חניך/ה 5"
+   ],
+   "start_time": "20:00",
+   "budget_used": 0,
+   "hebrew_date": "ד׳ אדר א׳ תשפ״ז",
+   "mishmar_type": "חיצוני",
+   "gregorian_date": "11.2.2027",
+   "is_staff_built": false
+  }
+ ]
+}

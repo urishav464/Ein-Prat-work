@@ -1118,6 +1118,15 @@ def main(argv: list[str]) -> int:
     sc.execute("SELECT category, task_description FROM v2_private.task_template() ORDER BY ord")
     checks["stage 3: v2_private.task_template() is dm.DEFAULT_TASK_TEMPLATE"] = \
         sc.fetchall() == list(dm.DEFAULT_TASK_TEMPLATE)
+    # the site's demo resets on the screen with its own copies (model.ts):
+    # the same template, the same offsets as dm.compute_due_date
+    model = (ROOT / "web/src/model.ts").read_text(encoding="utf-8")
+    ts_template = re.findall(r'\["([^"]+)", "([^"]+)"\]', re.search(
+        r"TASK_TEMPLATE: \[string, string\]\[\] = \[(.*?)\];", model, re.S).group(1))
+    ts_offsets = {k: int(v) for k, v in re.findall(r'"([^"]+)": (-?\d+)', re.search(
+        r"DEADLINE_OFFSETS: Record<string, number> = \{(.*?)\};", model, re.S).group(1))}
+    checks["stage 3: the demo's TASK_TEMPLATE and DEADLINE_OFFSETS (model.ts) are dm's"] = \
+        ts_template == [tuple(t) for t in dm.DEFAULT_TASK_TEMPLATE] and ts_offsets == dm.DEADLINE_OFFSETS_DAYS
 
     # the domains: every speaker of the index, every needle alone in each of
     # the three fields and in its gershayim form, a needle inside a word, one

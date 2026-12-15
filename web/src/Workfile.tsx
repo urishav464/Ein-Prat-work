@@ -73,7 +73,8 @@ function useWorkfile(mid: number): [WfLoad, (fn: (wf: Workfile) => Workfile) => 
   return [load, update, () => fetchWf(true)];
 }
 
-export default function WorkfileScreen({ mid, preview }: { mid: number; preview?: Preview }) {
+// task: #/m/N/t/ID — the dashboard's «פתח ↗», landing where that task is done
+export default function WorkfileScreen({ mid, task, preview }: { mid: number; task?: number; preview?: Preview }) {
   const [load, update, refetch] = useWorkfile(mid);
   if (load.kind === "loading") return <Centered><p className="text-muted">טוען…</p></Centered>;
   if (load.kind !== "ok") {
@@ -89,11 +90,12 @@ export default function WorkfileScreen({ mid, preview }: { mid: number; preview?
       </Centered>
     );
   }
-  return <WorkfileBody wf={load.wf} update={update} refetch={refetch} preview={preview} />;
+  return <WorkfileBody wf={load.wf} update={update} refetch={refetch} preview={preview} openTask={task} />;
 }
 
-function WorkfileBody({ wf, update, refetch, preview }: {
+function WorkfileBody({ wf, update, refetch, preview, openTask }: {
   wf: Workfile; update: (fn: (wf: Workfile) => Workfile) => void; refetch: () => Promise<void>; preview?: Preview;
+  openTask?: number;
 }) {
   const [tab, setTab] = useState<Tab>("tasks");
   const [focus, setFocus] = useState<number | null>(null);
@@ -316,6 +318,23 @@ function WorkfileBody({ wf, update, refetch, preview }: {
     }
   };
 
+  // arrived through #/m/N/t/ID: once, to that task's place
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || openTask === undefined) return;
+    opened.current = true;
+    const t = wf.tasks.find((x) => x.id === openTask);
+    if (t) onOpen(t);
+  }, [openTask]);
+
+  // «⚠️ איפוס המשמר»: the screen starts again from the tasks, at the top
+  const [resets, setResets] = useState(0);
+  const afterReset = () => {
+    setResets((n) => n + 1);
+    setTab("tasks");
+    window.scrollTo(0, 0);
+  };
+
   const actions = readOnly ? null : { onEdit: setEditing, onDelete };
   return (
     <Shell name={wf.viewer} alert={alert} notice={notice} preview={preview}>
@@ -345,12 +364,46 @@ function WorkfileBody({ wf, update, refetch, preview }: {
       {tab === "evening" && <EveningTab wf={wf} today={today} onToggle={onToggle} edit={editor} />}
       {tab === "logistics" && <LogisticsTab wf={wf} edit={editor} onEvening={() => setTab("evening")} />}
       {tab === "after" && <AfterTab wf={wf} today={today} edit={editor} />}
+      {editor && <ResetPanel key={resets} wf={wf} edit={editor} onDone={afterReset} />}
 
       {editing && (
         <EditSheet t={editing} slots={slots} onClose={() => setEditing(null)}
                    onSave={async (patch) => { if (await onSave(editing, patch)) setEditing(null); }} />
       )}
     </Shell>
+  );
+}
+
+// «⚠️ איפוס המשמר…» — app._reset_dialog: deliberately two steps (open, then
+// tick) and deliberately loud; it deletes a season's worth of a pair's work.
+// The pair of the evening and the instructor; never in a trainee's view.
+function ResetPanel({ wf, edit, onDone }: { wf: Workfile; edit: NonNullable<Editor>; onDone: () => void }) {
+  const [ok, setOk] = useState(false);
+  const mid = wf.mishmar.id;
+  const label = String(mid).padStart(2, "0");
+  return (
+    <details className="mt-10 rounded-2xl border border-late/40 bg-white" data-reset>
+      <summary className="flex items-center gap-2 px-4 py-3" title="מוחק את כל מה שנבנה במשמר הזה ומחזיר אותו להתחלה — שני שלבים, עם אישור">
+        <span className="chev text-muted" aria-hidden>‹</span>
+        <span className="font-bold text-late">⚠️ איפוס המשמר…</span>
+      </summary>
+      <div className="px-4 pb-4">
+        <p>
+          מוחק את <strong>כל</strong> מה שנבנה כאן — מבנה הערב והמרצים, המשימות, הלוגיסטיקה, התקציב והמשוב — ומחזיר את
+          המשמר לנקודת ההתחלה: בחירת נושא, עם תבנית המשימות האחידה. <strong>יומן הפניות למרצים לא נמחק</strong> — הוא
+          הזיכרון המשותף של כל הזוגות, ומחיקה שלו הייתה מוחקת מידע של אחרים.
+        </p>
+        <label className="mt-3 flex items-center gap-2 font-semibold">
+          <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} className="h-4 w-4 accent-late" />
+          אני מבין/ה — לאפס את משמר #{label}
+        </label>
+        <button type="button" disabled={!ok || edit.busy}
+                onClick={async () => { if (await edit.run({ door: "v2_reset_evening", args: { p_mishmar_id: mid } })) onDone(); }}
+                className="mt-3 rounded-xl bg-late px-4 py-2 font-bold text-white hover:bg-late/90 disabled:cursor-not-allowed disabled:opacity-40">
+          🗑 אפס את המשמר
+        </button>
+      </div>
+    </details>
   );
 }
 

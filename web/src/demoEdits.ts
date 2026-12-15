@@ -4,8 +4,8 @@
 // demo leaves them as they were, and says so — but a feedback sent closes the
 // evening's feedback task, which is the change a trainee looks for.
 import {
-  CLOSED, PANEL_SEP, isChavurot, isFeedbackTask, isPanel, parseDate, recomputeTimes, slotNames,
-  type Lesson, type Person, type Workfile,
+  CLOSED, PANEL_SEP, TASK_TEMPLATE, dueDate, isChavurot, isFeedbackTask, isPanel, parseDate, recomputeTimes,
+  slotNames, type Lesson, type Person, type Workfile,
 } from "./model";
 import type { StructureAnswer, StructureCall, StructureResult } from "./structure";
 
@@ -214,6 +214,24 @@ export function demoApply(before: Workfile, call: StructureCall): StructureAnswe
     case "v2_delete_budget":
       wf.budget = wf.budget.filter((b) => b.id !== call.args.p_line_id);
       break;
+    case "v2_reset_evening": {
+      // dm.reset_mishmar: the evening's own rows go, the topic and the
+      // invitation are cleared, the uniform template comes back dated
+      result = { lessons: wf.lessons.length, tasks: wf.tasks.length, budget: wf.budget.length,
+                 feedback: wf.feedback.length, logistics: wf.logistics.length,
+                 tasks_restored: TASK_TEMPLATE.length };
+      wf.lessons = [];
+      wf.logistics = [];
+      wf.feedback = [];
+      wf.budget = [];
+      wf.mishmar.topic = null;
+      wf.mishmar.invitation_url = null;
+      wf.tasks = TASK_TEMPLATE.map(([category, task_description]) => ({
+        id: nextId--, mishmar_id: wf.mishmar.id, task_description, status: "TO DO", category,
+        due_date: dueDate(wf.mishmar.gregorian_date, category), details: null, lesson_id: null,
+      }));
+      break;
+    }
   }
   wf.mishmar.budget_used = wf.budget.reduce((s, b) => s + Number(b.actual_cost || 0), 0);
   wf.lessons = recomputeTimes(wf.lessons, wf.mishmar.start_time);

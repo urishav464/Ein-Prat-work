@@ -32,7 +32,10 @@ export type StructureCall =
   | { door: "v2_set_invitation"; args: { p_mishmar_id: number; p_url: string } }
   | { door: "v2_add_feedback"; args: { p_mishmar_id: number; p_entries: FeedbackEntry[] } }
   | { door: "v2_add_budget"; args: { p_mishmar_id: number; p_lines: BudgetEntry[] } }
-  | { door: "v2_delete_budget"; args: { p_line_id: number } };
+  | { door: "v2_delete_budget"; args: { p_line_id: number } }
+  // «⚠️ איפוס המשמר» (stage 3 of leaving Streamlit): the whole evening back to
+  // its start — the pair of the evening or the instructor; the journal stays
+  | { door: "v2_reset_evening"; args: { p_mishmar_id: number } };
 
 export interface FeedbackEntry { lesson_id: number; rating: number | null; what_worked: string | null }
 export interface BudgetEntry { expense_type: "מרצה" | "כיבוד" | "אחר"; description: string; actual_cost: number }
@@ -49,6 +52,12 @@ export interface StructureResult {
   sync?: SyncCounts;
   saved?: number;                     // feedback / budget rows written
   id?: number;                        // a logistics row added
+  // what a reset deleted (tasks: above) and how many template tasks came back
+  lessons?: number;
+  budget?: number;
+  feedback?: number;
+  logistics?: number;
+  tasks_restored?: number;
 }
 
 export interface StructureAnswer { status: string; workfile?: Workfile; result?: StructureResult }
@@ -205,6 +214,14 @@ export function describe(call: StructureCall, before: Workfile, res: StructureRe
     case "v2_delete_budget": {
       const line = before.budget.find((b) => b.id === call.args.p_line_id);
       notice = `השורה «${line?.description ?? ""}» נמחקה מהתקציב`;
+      break;
+    }
+    case "v2_reset_evening": {
+      // app._reset_dialog's toast
+      const back = res.tasks_restored ?? 0;
+      notice = `המשמר אופס · נמחקו ${count(res.lessons ?? 0, "מקטע אחד", "מקטעים")}, `
+        + `${count(res.tasks ?? 0, "משימה אחת", "משימות")} · ${back === 1 ? "הוחזרה" : "הוחזרו"} `
+        + count(back, "משימה אחת מקורית", "משימות מקוריות");
       break;
     }
   }

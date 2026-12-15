@@ -1,0 +1,862 @@
+{
+ "as_of": "2026-12-15",
+ "status": "ok",
+ "viewer": "trainee",
+ "speakers": [
+  {
+   "id": 50,
+   "name": "מרצה 1",
+   "notes": null,
+   "title": null,
+   "region": null,
+   "taught": [
+    {
+     "title": "מקטע המאגר",
+     "mishmar_id": 1
+    }
+   ],
+   "contact": "050-0000000",
+   "domains": [
+    "תלמוד והלכה"
+   ],
+   "journal": [
+    {
+     "note": null,
+     "status": "📩 נשלחה פנייה",
+     "created_at": "2026-12-15T06:36:36.035778+00:00",
+     "mishmar_id": 5,
+     "student_name": "חניך/ה לדוגמה"
+    }
+   ],
+   "feedback": [
+    {
+     "rating": 5,
+     "mishmar_id": 1,
+     "what_didnt": null,
+     "what_worked": "מה שעבד, לדוגמה",
+     "lesson_title": "מקטע המאגר"
+    }
+   ],
+   "lesson_fit": null,
+   "expertise_topics": "הלכה",
+   "verification_url": null
+  },
+  {
+   "id": 48,
+   "name": "מרצה 2",
+   "notes": null,
+   "title": null,
+   "region": null,
+   "taught": [],
+   "contact": "050-0000001",
+   "domains": [],
+   "journal": [
+    {
+     "note": null,
+     "status": "📩 נשלחה פנייה",
+     "created_at": "2026-12-15T06:36:35.896991+00:00",
+     "mishmar_id": 5,
+     "student_name": "חניך/ה לדוגמה"
+    }
+   ],
+   "feedback": [],
+   "lesson_fit": null,
+   "expertise_topics": null,
+   "verification_url": null
+  },
+  {
+   "id": 49,
+   "name": "מרצה 3",
+   "notes": null,
+   "title": null,
+   "region": null,
+   "taught": [],
+   "contact": null,
+   "domains": [],
+   "journal": [
+    {
+     "note": null,
+     "status": "📩 נשלחה פנייה",
+     "created_at": "2026-12-15T06:36:35.913491+00:00",
+     "mishmar_id": 1,
+     "student_name": "חניך/ה לדוגמה"
+    }
+   ],
+   "feedback": [],
+   "lesson_fit": null,
+   "expertise_topics": null,
+   "verification_url": null
+  },
+  {
+   "id": 3,
+   "name": "מרצה 4",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000003",
+   "domains": [
+    "תלמוד והלכה",
+    "מחשבת ישראל והגות",
+    "פילוסופיה ואתיקה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "2",
+   "expertise_topics": "פילוסופיה יהודית, רמב\"ם",
+   "verification_url": null
+  },
+  {
+   "id": 11,
+   "name": "מרצה 5",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000004",
+   "domains": [
+    "אמנות, קולנוע ומוזיקה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3",
+   "expertise_topics": "שפה קולנועית",
+   "verification_url": null
+  },
+  {
+   "id": 24,
+   "name": "מרצה 6",
+   "notes": null,
+   "title": null,
+   "region": "🟢 בית",
+   "taught": [],
+   "contact": "050-0000005",
+   "domains": [
+    "מחשבת ישראל והגות"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "1–2",
+   "expertise_topics": "מחשבת ישראל (שביד)",
+   "verification_url": null
+  },
+  {
+   "id": 40,
+   "name": "מרצה 7",
+   "notes": null,
+   "title": "הרב",
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000006",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 45,
+   "name": "מרצה 8",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000007",
+   "domains": [
+    "דת, חילון וזהות"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 14,
+   "name": "מרצה 9",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000008",
+   "domains": [
+    "דתות והשוואתי"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "2–3",
+   "expertise_topics": "בודהיזם ויהדות, השוואתי",
+   "verification_url": null
+  },
+  {
+   "id": 31,
+   "name": "מרצה 10",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000009",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 32,
+   "name": "מרצה 11",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000010",
+   "domains": [
+    "דתות והשוואתי"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "פילוסופיית המזרח?",
+   "verification_url": null
+  },
+  {
+   "id": 37,
+   "name": "מרצה 12",
+   "notes": null,
+   "title": null,
+   "region": "🔴 רמת גן",
+   "taught": [],
+   "contact": "050-0000011",
+   "domains": [
+    "דתות והשוואתי"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "פילוסופיית המזרח?",
+   "verification_url": null
+  },
+  {
+   "id": 23,
+   "name": "מרצה 13",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000012",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 22,
+   "name": "מרצה 14",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000013",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "4?",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 7,
+   "name": "מרצה 15",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000014",
+   "domains": [
+    "תלמוד והלכה",
+    "דת, חילון וזהות"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "1",
+   "expertise_topics": "הלכה, מחשבת הרמב\"ם",
+   "verification_url": null
+  },
+  {
+   "id": 13,
+   "name": "מרצה 16",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000015",
+   "domains": [
+    "דתות והשוואתי"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3–4",
+   "expertise_topics": "יוגה",
+   "verification_url": null
+  },
+  {
+   "id": 5,
+   "name": "מרצה 17",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000016",
+   "domains": [
+    "פילוסופיה ואתיקה",
+    "היסטוריה",
+    "ציונות, מדינה וחברה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "1–2",
+   "expertise_topics": "ציונות, מוסר, היסטוריה",
+   "verification_url": null
+  },
+  {
+   "id": 46,
+   "name": "מרצה 18",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000017",
+   "domains": [
+    "דת, חילון וזהות"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 38,
+   "name": "מרצה 19",
+   "notes": null,
+   "title": "הרב",
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000018",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 17,
+   "name": "מרצה 20",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000019",
+   "domains": [
+    "דת, חילון וזהות"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 20,
+   "name": "מרצה 21",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000020",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 6,
+   "name": "מרצה 22",
+   "notes": null,
+   "title": "ד״ר",
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000021",
+   "domains": [
+    "היסטוריה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "1",
+   "expertise_topics": "היסטוריה יהודית",
+   "verification_url": null
+  },
+  {
+   "id": 1,
+   "name": "מרצה 23",
+   "notes": null,
+   "title": "הרב",
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000022",
+   "domains": [
+    "מחשבת ישראל והגות",
+    "דת, חילון וזהות",
+    "פסיכולוגיה וחינוך"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "2–3",
+   "expertise_topics": "תשובה, פסיכולוגיה, תיאולוגיה",
+   "verification_url": null
+  },
+  {
+   "id": 44,
+   "name": "מרצה 24",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000023",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 10,
+   "name": "מרצה 25",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000024",
+   "domains": [
+    "פילוסופיה ואתיקה",
+    "ציונות, מדינה וחברה",
+    "אמנות, קולנוע ומוזיקה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3",
+   "expertise_topics": "קולנוע, ערכים, חברה",
+   "verification_url": null
+  },
+  {
+   "id": 43,
+   "name": "מרצה 26",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000025",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 12,
+   "name": "מרצה 27",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000026",
+   "domains": [
+    "דתות והשוואתי"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3",
+   "expertise_topics": "בודהיזם, פילוסופיית המזרח",
+   "verification_url": null
+  },
+  {
+   "id": 41,
+   "name": "מרצה 28",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000027",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 26,
+   "name": "מרצה 29",
+   "notes": null,
+   "title": "הרב",
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000028",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 33,
+   "name": "מרצה 30",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000029",
+   "domains": [
+    "דתות והשוואתי"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "פילוסופיית המזרח?",
+   "verification_url": null
+  },
+  {
+   "id": 47,
+   "name": "מרצה 31",
+   "notes": null,
+   "title": null,
+   "region": null,
+   "taught": [],
+   "contact": null,
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": null,
+   "expertise_topics": null,
+   "verification_url": null
+  },
+  {
+   "id": 36,
+   "name": "מרצה 32",
+   "notes": null,
+   "title": null,
+   "region": "🔴 גר רחוק",
+   "taught": [],
+   "contact": "050-0000031",
+   "domains": [
+    "דתות והשוואתי"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3",
+   "expertise_topics": "פילוסופיית המזרח",
+   "verification_url": null
+  },
+  {
+   "id": 16,
+   "name": "מרצה 33",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000032",
+   "domains": [
+    "דת, חילון וזהות",
+    "פסיכולוגיה וחינוך"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "2–3",
+   "expertise_topics": "יהדות חילונית",
+   "verification_url": null
+  },
+  {
+   "id": 8,
+   "name": "מרצה 34",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000033",
+   "domains": [
+    "אמנות, קולנוע ומוזיקה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "4",
+   "expertise_topics": "ניגון, מוזיקה",
+   "verification_url": null
+  },
+  {
+   "id": 39,
+   "name": "מרצה 35",
+   "notes": null,
+   "title": "הרב",
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000034",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 19,
+   "name": "מרצה 36",
+   "notes": null,
+   "title": "ד״ר",
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000035",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 34,
+   "name": "מרצה 37",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000036",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 28,
+   "name": "מרצה 38",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000037",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 30,
+   "name": "מרצה 39",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000038",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 25,
+   "name": "מרצה 40",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000039",
+   "domains": [
+    "ספרות ושירה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3",
+   "expertise_topics": "שירה",
+   "verification_url": null
+  },
+  {
+   "id": 9,
+   "name": "מרצה 41",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000040",
+   "domains": [
+    "מקרא",
+    "אמנות, קולנוע ומוזיקה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3",
+   "expertise_topics": "קולנוע ותנ\"ך",
+   "verification_url": null
+  },
+  {
+   "id": 21,
+   "name": "מרצה 42",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000041",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 35,
+   "name": "מרצה 43",
+   "notes": null,
+   "title": null,
+   "region": "⚠️ צריכה הסעה",
+   "taught": [],
+   "contact": "050-0000042",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 42,
+   "name": "מרצה 44",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000043",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 18,
+   "name": "מרצה 45",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000044",
+   "domains": [
+    "ציונות, מדינה וחברה",
+    "פסיכולוגיה וחינוך"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "למידה בזמן מלחמה",
+   "verification_url": null
+  },
+  {
+   "id": 4,
+   "name": "מרצה 46",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000045",
+   "domains": [
+    "מקרא"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "לימוד טקסטואלי, תנ\"ך",
+   "verification_url": null
+  },
+  {
+   "id": 29,
+   "name": "מרצה 47",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000046",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 15,
+   "name": "מרצה 48",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000047",
+   "domains": [
+    "מחשבת ישראל והגות",
+    "קבלה, חסידות ורוחניות"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3–4",
+   "expertise_topics": "הגות, אושר פנימי",
+   "verification_url": null
+  },
+  {
+   "id": 27,
+   "name": "מרצה 49",
+   "notes": null,
+   "title": "הרב",
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000048",
+   "domains": [],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "TBD",
+   "expertise_topics": "TBD",
+   "verification_url": null
+  },
+  {
+   "id": 2,
+   "name": "מרצה 50",
+   "notes": null,
+   "title": null,
+   "region": "TBD",
+   "taught": [],
+   "contact": "050-0000049",
+   "domains": [
+    "דת, חילון וזהות",
+    "ספרות ושירה"
+   ],
+   "journal": [],
+   "feedback": [],
+   "lesson_fit": "3–4",
+   "expertise_topics": "שירה, ימים נוראים",
+   "verification_url": null
+  }
+ ]
+}
