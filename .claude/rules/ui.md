@@ -5,6 +5,8 @@ paths:
 
 # Streamlit UI — RTL, reruns, and the design system
 
+> **Frozen since stage 4 of leaving Streamlit (15.12.2026)** — the app is off; `app.py` stays only as the reference the twin tests call (`_save_feedback_clicked`, `_save_budget_clicked`, `_save_start_time_clicked`, the logistics panel). The site's UI rules are in `web/README.md` and are checked by `web/check_ui.py`.
+
 **`app.py` renders only** — all data access through `data_manager`. **The UI is phase-driven:** `dm.mishmar_progress()` derives the 4-phase build state, and every screen shows the current phase first. The student home shows ONLY the current phase's tasks (progressive disclosure — 1 card on day one, not 40); the workfile tasks tab is an accordion opened on the current phase. The chat is a global panel beside every page, not a page; a completed chat turn ends with `st.rerun()` so writes appear on the screen the trainee is looking at.
 
 ## Navigation — deep links are STAGED

@@ -2,9 +2,9 @@
 #
 # Supabase's free plan pauses a project after 7 days without activity, and a
 # paused project takes the site, its sign-in and every evening with it. The
-# Streamlit visit (keep-awake.yml) was meant to keep it busy, but never ran —
-# it waits for a STREAMLIT_APP_URL that was never set — and the system is
-# leaving Streamlit anyway. One call a day, straight to the database, does it
+# Streamlit visit that was meant to keep it busy never ran (it waited for an
+# address that was never set), and left with the app in stage 4 of leaving
+# Streamlit. One call a day, straight to the database, does it
 # with no app in between: public.v2_ping() (web/supabase/v2.sql), the one door
 # the publishable key may call — it reads no table and returns {"ok", "v2"}.
 #

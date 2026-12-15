@@ -6,6 +6,8 @@ paths:
 
 # Data layer — Supabase through one seam
 
+> **Frozen since stage 4 of leaving Streamlit (15.12.2026).** Nothing deploys `data_manager.py` any more; the site reaches the database only through the doors in `web/supabase/v2.sql`. What follows is how the frozen seam works and the rules the SQL twins copy — `web/supabase/test_v2_structure.py` compares every twin with its original here, so a rule change edits both.
+
 **`data_manager.py` is the only data seam.** Nothing else talks to storage. Storage is **Supabase** over its REST API (PostgREST).
 
 **The two-file split is forced by the platform: the REST API reads and writes rows but cannot CREATE TABLE.** Structure lives in `supabase_schema.sql`, pasted once into the Supabase SQL Editor. A schema change means editing that file *and* telling the user to re-run it — it is idempotent, so re-running is safe.

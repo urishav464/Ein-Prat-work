@@ -11,13 +11,14 @@
 #   database   web/supabase/v2.sql on PostgreSQL 16: the doors vs Supabase's
 #              grants (test_v2.py), every door vs its data_manager twin
 #              (test_v2_structure.py)
-#   streamlit  the old app while it lives (leaving Streamlit, stage 4 ends it):
-#              compile, the click-cost audit, the scout on recorded answers,
-#              the guard hook's cases, the harness's click sweep
+#   tools      the Python compiles (app.py and data_manager.py stay, frozen, as
+#              the reference test_v2_structure.py compares v2.sql with — the
+#              Streamlit app itself was turned off in stage 4 of leaving it,
+#              so its click audit, scout and click sweep left with it), and the
+#              guard hook's cases
 #
-# Streamlit Cloud does not wait for this — it deploys every push; a red run
-# here is e-mailed. ubuntu-24.04 is pinned: Playwright pins its browser builds
-# to known images (volozhin-week learned it when ubuntu-latest moved).
+# A red run here is e-mailed. ubuntu-24.04 is pinned: Playwright pins its
+# browser builds to known images (volozhin-week learned it when ubuntu-latest moved).
 name: CI
 
 on:
@@ -98,40 +99,15 @@ jobs:
       - name: Every door vs its data_manager twin (web/supabase/test_v2_structure.py)
         run: python web/supabase/test_v2_structure.py
 
-  streamlit:
+  tools:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Python, Playwright and its Chromium
-        run: |
-          pip install -r requirements.txt psycopg2-binary "playwright==$PLAYWRIGHT_VERSION"
-          python -m playwright install --with-deps chromium
-          chrome=$(python -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')
-          echo "MISHMAR_CHROME=$chrome" >> "$GITHUB_ENV"
-      - name: Compile (the only static check)
+      - name: Compile (the frozen app and data_manager, the scripts)
         run: python -m py_compile app.py data_manager.py chat_agent.py speaker_search.py chat_panel.py archive.py scripts/*.py
-      - name: The click-cost audit (no write followed by st.rerun())
-        run: python scripts/rerun_audit.py app.py > /dev/null
-      - name: The speaker scout on recorded answers
-        run: python scripts/harness/test_scout.py
       - name: The guard hook's allow/block cases
         run: python .claude/hooks/test_guard_bash.py
-      - name: PostgreSQL 16 (on the image; installed if not)
-        run: |
-          [ -x "$PG_BIN/pg_ctl" ] || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-16; }
-          python scripts/harness/db.py up
-      - name: The click sweep (every screen + one click per kind)
-        timeout-minutes: 15
-        run: |
-          python scripts/harness/harness.py serve
-          set +e
-          python scripts/harness/harness.py sweep > sweep.jsonl
-          status=$?
-          python scripts/harness/harness.py stop
-          grep -v '"summary"' sweep.jsonl | grep -E '"expect_failed": \["|"status": "(error|exception)"' || true
-          tail -1 sweep.jsonl
-          exit $status
