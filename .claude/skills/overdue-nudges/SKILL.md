@@ -11,9 +11,10 @@ allowed-tools: Bash, Read
 
 ## How
 
-- `dm.get_overdue_tasks()` — open tasks past their recommended date, evaluated in Postgres (`CURRENT_DATE`), so no server-clock drift. Includes Mishmar context and owners.
-- `dm.annotate_deadline(task)` — adds `days_left` and the soft `nudge` wording; reuse its phrasing.
-- Group by Mishmar, then by pair. `tasks.student_id` NULL means the task belongs to both partners.
+- **Q3**'s `overdue` in `.claude/supabase-reads.md` (the Supabase connection, read-only — read the file's rules first): open tasks past their recommended date, evaluated in Postgres, with the evening, its pair (`owners`) and `days_late`.
+- The soft wording is `dm.annotate_deadline`'s: «מומלץ היה לסגור N ימים קודם» — reuse it.
+- Group by Mishmar, then by pair. `for` = «הזוג» means the task belongs to both partners; a name means that partner alone.
+- An evening that already happened keeps only its feedback task open (the nightly close leaves it on purpose); a nudge about it is «שווה למלא את המשוב באתר», nothing more.
 
 ## Drafting
 

@@ -1288,6 +1288,36 @@ def main(argv: list[str]) -> int:
                 f["what_didnt"] = None
         Path(export_sp).write_text(json.dumps(demo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
+    # The agents' and skills' reads (.claude/supabase-reads.md, run live through
+    # the Supabase connection): every query there runs on this database as
+    # written, the way execute_sql sends it (one string, one implicit
+    # transaction), and begins read-only — so a change to v2.sql that breaks an
+    # agent's query fails here, not in a Monday brief.
+    import re as _re
+    reads = (ROOT / ".claude/supabase-reads.md").read_text(encoding="utf-8")
+    blocks = _re.findall(r"### (Q\d+)[^\n]*\n.*?```sql\n(.*?)```", reads, _re.S)
+    fill = {"<id>": str(my_mids[0]), "<topic>": "מוסר", "<name>": 'ד"ר גדי'}
+    ran = {}
+    for name, q in blocks:
+        for k, v in fill.items():
+            q = q.replace(k, v)
+        try:
+            cur.execute(q)
+            ran[name] = q.lstrip().startswith("set transaction read only;") and cur.fetchone()[0] is not None
+        except psycopg2.Error as e:
+            print(f"{name}: {e}", file=sys.stderr)
+            ran[name] = False
+    checks[f"agents' reads: all {len(blocks)} queries run as written, each read-only first"] = \
+        len(blocks) >= 10 and all(ran.values())
+    try:
+        cur.execute("set transaction read only; update app_meta set value = value where false; select 1")
+        refused = False
+    except psycopg2.errors.ReadOnlySqlTransaction:
+        refused = True
+    checks["agents' reads: a write in that shape is refused by the database"] = refused
+    checks["agents' reads: no query selects a trainee's address or who wrote a feedback row"] = \
+        not _re.search(r"\bemail\b|f\.student_id", "".join(q for _, q in blocks))
+
     print(json.dumps({"ok": all(checks.values()), "checks": checks,
                       "public_role_privileges": leaks,
                       "trainee_evenings": my_mids,

@@ -270,7 +270,7 @@ Google מציג את הסוד של המפתח רק פעם אחת, ברגע שה�
 
 ```bash
 python3 scripts/harness/db.py up
-python3 web/supabase/test_v2.py            # 113 בדיקות אבטחה מול PostgreSQL 16 מקומי
+python3 web/supabase/test_v2.py            # 116 בדיקות מול PostgreSQL 16 מקומי — האבטחה, והשאילתות של הסוכנים
 python3 web/supabase/test_v2_structure.py  # מבנה הערב: האתר מול האפליקציה, צעד אחר צעד
 python3 web/supabase/test_v2_tools.py      # רכיב השרת (‎--deno PATH: גם בתוך Deno עצמו)
 python3 web/check_ui.py                     # 223 בדיקות בכרום, בטלפון (390) ובמחשב (1500)

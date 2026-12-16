@@ -13,14 +13,15 @@ So this skill **reports and never alarms**. The correct tone for an over-indicat
 
 ## How
 
-Read through `data_manager` only:
-- `get_budget_summary()` — season totals, per-Mishmar totals, `over_nominal` list.
-- `get_budget_speaker_names(mishmar_id)` — speakers on budget lines (people who came but may never have entered the running order).
-- `budget_used` is a **view**, never a stored column — do not try to write it.
+Read through the Supabase connection, by the rules in `.claude/supabase-reads.md` (read it first; every query begins `set transaction read only;`):
+- **Q1** — every evening with its `spent` and `days` (`days` < 0: it already happened).
+- **Q3**'s `budget` — the season's total, how many evenings are behind us and what they cost: the average is over the evenings **that happened** (`past_spent / past_evenings`), never over all 18 — dividing by the whole season reads as a collapsing average all year. None happened yet → «עוד לא התקיים משמר», not 0.
+- **Q9** — one evening's lines, split by `type` (מרצה / כיבוד / אחר). A «מרצה» line names a speaker who came, even one who never entered the running order.
+- The sums are computed, never stored — nothing to write.
 
 ## Output
 
 - Per Mishmar: spent so far, split speakers/refreshments/other, position vs the ₪500 indication (neutral wording).
-- Season: total spent vs `21 × 500` as context, list of over-indication evenings framed as information.
+- Season: total spent vs `18 × 500` as context (18 evenings on the calendar), list of over-indication evenings framed as information.
 - Planning help, if asked: a reasonable default split is speaker travel/fee first, refreshments from the remainder — but note that many speakers come as volunteers (0 ₪ is common in the data).
 - Never invent figures; missing amounts stay unknown, not estimated.

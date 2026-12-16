@@ -9,7 +9,7 @@ allowed-tools: Bash, Read, Write, Glob
 
 ## Ground rules
 
-- **Never invent content**: topic, speakers, times and dates come from the Mishmar's real rows (`data_manager`) or from the user — anything unknown stays out of the invitation, never guessed.
+- **Never invent content**: topic, speakers, times and dates come from the Mishmar's real rows — **Q4** in `.claude/supabase-reads.md`, through the Supabase connection, read-only (read the file's rules first) — or from the user. Anything unknown stays out of the invitation, never guessed.
 - **Dates always Hebrew + Gregorian together**: `כ״א אלול תשפ״ו | 3.9.2026` (Hebrew via `pyluach`).
 - Only list speakers whose status is closed (`✅ סגור`) unless the user says otherwise.
 
@@ -25,5 +25,6 @@ Exception: the user prefers an existing background from `Invitations/examples/` 
 
 ## Formats
 
-- **WhatsApp copy**: short Hebrew text — hook line from the topic, date (both calendars), time from `dm.mishmar_start(mid)` (20:00 unless the instructor moved that evening), location, speaker names with titles rejoined (`dm.display_name`). No contact details of speakers.
+- **WhatsApp copy**: short Hebrew text — hook line from the topic, date (both calendars), time from Q4's `start` (20:00 unless the instructor moved that evening), location, speaker names with titles (a slot's `speaker` already carries them; a panel's people are joined by « · »). No contact details of speakers — Q4 selects none.
+- **The invitation's text and image are saved on the site** by the pair («הזמנה» in the workfile's logistics) — this skill drafts; it does not store.
 - **HTML poster**: follow the house style in `Invitations/`; embed all fonts as base64 woff2 so it renders identically anywhere. Render to PNG for QA with the pre-installed Chromium (`/opt/pw-browsers/...`, `--no-sandbox`); do NOT run `playwright install`.

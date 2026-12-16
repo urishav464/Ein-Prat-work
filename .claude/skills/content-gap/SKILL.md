@@ -14,7 +14,8 @@ Two questions. Delegate the first; answer the second yourself.
    `caveat`) and already handles the two traps (this season's folders are templates; the
    `ממתין לתשובה` boilerplate). Relay its `answer` and `caveat` verbatim — the caveat that a
    five-file archive proves nothing by absence is the point.
-2. **Is it colliding with this season?** → `dm.find_mishmarim_by_topic(topic)`, read-only.
+2. **Is it colliding with this season?** → **Q5** in `.claude/supabase-reads.md` (the Supabase
+   connection, read-only — read the file's rules first); try the topic's key word alone too.
 
 Overlap is material, never a veto: say what was done, how this differs, and let the pair decide.
 Never invent a past evening.
