@@ -909,7 +909,7 @@ def route_rows(card, data):
 
 def flyer_sheet(card, num, data, fit=1.0, fixed=False, part="all"):
     """עמוד של תורנות אחת. part: "all" — הכל; "duty" — בלי המתכון; "recipe" — רק המתכון (עמוד שני)."""
-    stage_days = " · ".join(x for x in (card["stage"], " ו".join(card["days"])) if x)
+    stage_days = " · ".join(x for x in (card["stage"], " ו".join(card["days"]), bw.duty_type(card["name"])) if x)
     head = ('<div class="fhead"><span class="n" dir="ltr">{num}</span><h1>{name}</h1></div>'
             '<div class="{sub_cls}">{sub}</div><div class="when">{when}</div>').format(
         num=num, name=esc(card["name"]), sub_cls="rhead" if part == "recipe" else "fsub",

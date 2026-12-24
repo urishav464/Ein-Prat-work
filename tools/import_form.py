@@ -416,6 +416,13 @@ def build(msg, warn):
             continue
         add(k, cakes.get(k, ""), split=False)
 
+    for line in sec.get("מה אוכלים", []):               # ארוחה שלמה במילים — להודעת «מה אוכלים», לא למשימות
+        meal, _, text = line.partition(":")
+        if meal.strip() not in bw.EATING_MEALS:
+            warn("«מה אוכלים»: ארוחה לא מוכרת — «{}»".format(line))
+        elif text.strip():
+            add(bw.EATING + meal.strip(), text, split=False)
+
     qty = {p["הכנה"]: p["כמות"] for p in preps}
     return att, preps, menu, recipes, sched, {"kinds": kinds, "qty": qty,
                                               "dvar": (dvar_by, dvar.get("סגרנו") == "כן")}

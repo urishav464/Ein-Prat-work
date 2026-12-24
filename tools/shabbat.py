@@ -44,6 +44,16 @@ def images(out_dir):
     return folder, len(list(folder.glob("*.png")))
 
 
+def eating_message(date, out_dir):
+    """«מה אוכלים.txt» — הודעה מוכנה להדבקה: מה אוכלים בכל ארוחה (מהטופס). בלי שורות — אין קובץ."""
+    path = out_dir / "מה אוכלים.txt"
+    said = {r["ארוחה"]: r["מנה"] for r in bw.read_week(date)["menu"] if r["ארוחה"].startswith(bw.EATING)}
+    path.unlink(missing_ok=True)
+    if said:
+        parts = ["*{}:*\n{}".format(m, said[bw.EATING + m]) for m in bw.EATING_MEALS if bw.EATING + m in said]
+        path.write_text("*מה אוכלים בשבת*\n\n" + "\n\n".join(parts) + "\n", encoding="utf-8")
+
+
 def checks(date, workbook, out_dir):
     """הבדיקות שכל שבת צריכה לעבור. מחזיר (נתונים, בעיות, אזהרות) — בעיות מכשילות, אזהרות לא."""
     data = ep.read_workbook(workbook)
@@ -163,6 +173,8 @@ def main():
     ap = argparse.ArgumentParser(description="שבת שלמה בפקודה אחת")
     ap.add_argument("date", help="תאריך יום שישי, למשל 2026-09-25")
     ap.add_argument("--check", action="store_true", help="בלי להריץ מחדש — רק בדיקות")
+    ap.add_argument("--max-stages", type=int, default=assign_groups.MAX_STAGES,
+                    help="בכמה שלבים חניך יכול להיות (ברירת מחדל {}; שבת עם מעט אנשים — 3)".format(assign_groups.MAX_STAGES))
     args = ap.parse_args()
     date = datetime.strptime(args.date, "%Y-%m-%d").date()
     workbook = ROOT / "shabbatot" / "{}.xlsx".format(date.isoformat())
@@ -180,8 +192,9 @@ def main():
     if not args.check:
         run("build_workbook.py")
         run("new_shabbat.py", date.isoformat())
-        run("assign_groups.py", date.isoformat())
+        run("assign_groups.py", date.isoformat(), "--max-stages", str(args.max_stages))
         run("export_pdf.py", date.isoformat())
+        eating_message(date, out_dir)
 
     data, problems, warnings = checks(date, workbook, out_dir)
     folder, count = images(out_dir)
