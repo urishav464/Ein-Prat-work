@@ -44,6 +44,16 @@ def images(out_dir):
     return folder, len(list(folder.glob("*.png")))
 
 
+def eating_message(date, out_dir):
+    """«מה אוכלים.txt» — הודעה מוכנה להדבקה: מה אוכלים בכל ארוחה (מהטופס). בלי שורות — אין קובץ."""
+    path = out_dir / "מה אוכלים.txt"
+    said = {r["ארוחה"]: r["מנה"] for r in bw.read_week(date)["menu"] if r["ארוחה"].startswith(bw.EATING)}
+    path.unlink(missing_ok=True)
+    if said:
+        parts = ["*{}:*\n{}".format(m, said[bw.EATING + m]) for m in bw.EATING_MEALS if bw.EATING + m in said]
+        path.write_text("*מה אוכלים בשבת*\n\n" + "\n\n".join(parts) + "\n", encoding="utf-8")
+
+
 def checks(date, workbook, out_dir):
     """הבדיקות שכל שבת צריכה לעבור. מחזיר (נתונים, בעיות, אזהרות) — בעיות מכשילות, אזהרות לא."""
     data = ep.read_workbook(workbook)
@@ -184,6 +194,7 @@ def main():
         run("new_shabbat.py", date.isoformat())
         run("assign_groups.py", date.isoformat(), "--max-stages", str(args.max_stages))
         run("export_pdf.py", date.isoformat())
+        eating_message(date, out_dir)
 
     data, problems, warnings = checks(date, workbook, out_dir)
     folder, count = images(out_dir)

@@ -249,6 +249,8 @@ script writes, grey = computed.
 - **Marking and heating (standing, Uri 24.12):** every Friday prep except Friday lunch gets `bw.MARK_NOTE` (write on the
   foil what is in each tray), and the warming tasks are lists that start with «לחמם». A placeholder alone on its line
   of a multi-line task expands to one dish per line.
+- **What is eaten (form «מה אוכלים בכל ארוחה», optional, Uri 24.12):** free words per meal → `— מה אוכלים —` → menu rows
+  `bw.EATING + meal` → `shabbatot/<date>/מה אוכלים.txt`, a message to paste. It feeds no task. `EAT` in the page = `bw.EATING_MEALS`.
 - **Menu placeholders.** Task text may contain `{ארוחה}` or `{ארוחה|ברירת מחדל}`;
   `build_workbook.expand_catering` joins that meal's rows from `data/menu/<date>.csv`, falls back to
   the default, and otherwise warns and leaves the braces (which `shabbat.py` fails on).

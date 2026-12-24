@@ -117,6 +117,7 @@ def demo_state(students, kind, shabbat, cleaners):
              "shiur": "לא", "seuda": "לא", "chevra": "לא",
              "pl-dinner": "חדר אוכל", "shiur-place": "בית המדרש", "chevra-what": "משחק, ולהביא משחקי קופסא לחדר האוכל",
              "z-dinner": "פסטה ברוטב עגבניות", "z-ing": "4 ק\"ג פסטה\n3 צנצנות רוטב", "z-steps": "מבשלים ומערבבים",
+             "eat-eve": "סלטים, חלות: ואוכל של הקייטרינג", "eat-motz": "פסטה",
              "frm-eve": "חצי מהחלות", "frm-noon": "שאר החלות",
              "sched": "", "notes": ""}
     if kind == "separate":

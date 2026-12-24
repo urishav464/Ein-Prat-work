@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="build" content="e9574e346e">
+<meta name="build" content="5aca552d55">
 <title>טופס שבת עין פרת</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@500;700&display=swap">
@@ -277,6 +277,17 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px}
     <label class="f">לקידוש<input id="m-kiddush" placeholder="לדוגמה: 3 פסי עוגת דבש והעוגיות"></label>
     <label class="f" id="m-seuda-box" hidden>לסעודה שלישית<input id="m-seuda" placeholder="לדוגמה: 3 פסי עוגת דבש"></label>
   </div>
+  <div class="panel">
+    <h3 style="font-size:16px">מה אוכלים בכל ארוחה</h3>
+    <p class="hint" style="margin:0">לא חובה. במילים שלכם, כל מה שיוצא לשולחן. מזה נבנית הודעה לכולם; לתורנויות נכנס מה שכתבתם למעלה.</p>
+    <label class="f">שישי צהריים<input id="eat-frinoon" placeholder="לדוגמה: סביח"></label>
+    <label class="f">שישי ערב<input id="eat-eve" placeholder="לדוגמה: סלטים, חלות, דגים ואוכל של הקייטרינג"></label>
+    <label class="f">טיש<input id="eat-tish" placeholder="לדוגמה: פירות, גרעינים ועוגות"></label>
+    <label class="f">שבת בוקר<input id="eat-morning" placeholder="לדוגמה: בורקסים, סלט ירקות, עוגות, קורנפלקס"></label>
+    <label class="f">שבת צהריים<input id="eat-noon" placeholder="לדוגמה: סלטים, חלות ואוכל של הקייטרינג"></label>
+    <label class="f">סעודה שלישית<input id="eat-seuda" placeholder="לדוגמה: עוגות, סלטים ומה שנשאר"></label>
+    <label class="f">ארוחת ערב במוצ"ש<input id="eat-motz" placeholder="לדוגמה: פסטה ברוטב עגבניות"></label>
+  </div>
 </section>
 
 <section class="step" id="s5">
@@ -439,16 +450,17 @@ const DVAR = {separate: ['שקד'], shared: ['בנצי', 'שקד']};
 const STATES = [["", "— לבחור —"], ["in", "✓ בשבת"], ["nofri", "לא בשישי בבוקר"], ["leave", "עוזב/ת לפני מוצ״ש"],
                 ["both", "רק בשבת עצמה"], ["out", "✗ לא בשבת"]];
 const WHY = ['nofri', 'both'];              // מי שלא בשישי — אפשר לכתוב למה
+const EAT = [['eat-frinoon', 'שישי צהריים'], ['eat-eve', 'שישי ערב'], ['eat-tish', 'טיש'], ['eat-morning', 'שבת בוקר'], ['eat-noon', 'שבת צהריים'], ['eat-seuda', 'סעודה שלישית'], ['eat-motz', 'ארוחת ערב במוצ"ש']];   // מה אוכלים בכל ארוחה (= bw.EATING_MEALS)
 const FIELDS = ["filler","frm-eve","frm-noon","dt-by","dt-other","pl-kabbalat","tm-kabbalat","pl-dinner","tm-dinner","lunch-what","lunch-ppl","lunch-lead",
   "lunch-ing","lunch-steps","clean-fri","m-dinner","m-lunch","m-salads","m-tish","m-kiddush","m-seuda","tish-by","tish-other",
   "hav-1","hav-2","hav-3","shiur-time","shiur-by","shiur-other","shiur-place","seuda-what","seuda-time","seuda-by-1",
   "seuda-by-2","chevra-what","chevra-time","chevra-by-1","chevra-by-2","clean-bm","clean-ha","z-dinner","z-ing","z-steps",
-  "sched","notes"];
+  "sched","notes",...EAT.map(e => e[0])];
 const CHECKS = ["havurot-later"];
 // מה ששייך לשבת מסוימת — מתאפס כשמחליפים תאריך
 const WEEK = ["shared","dt-by","dt-other","dt-ok","ovens","pl-kabbalat","tm-kabbalat","pl-dinner","tm-dinner","tish-by","tish-other","tish-ok","hav-1","hav-2",
   "hav-3","havurot-later","shiur","shiur-time","shiur-by","shiur-other","shiur-place","shiur-ok","seuda","seuda-what","seuda-time",
-  "seuda-at","seuda-by-1","seuda-by-2","chevra","chevra-what","chevra-time","chevra-by-1","chevra-by-2","m-seuda","frm-eve","frm-noon"];
+  "seuda-at","seuda-by-1","seuda-by-2","chevra","chevra-what","chevra-time","chevra-by-1","chevra-by-2","m-seuda","frm-eve","frm-noon",...EAT.map(e => e[0])];
 const DEFAULTS = Object.assign({"seuda-at":"בקמפוס","pl-dinner":"חדר אוכל","shiur-place":"בית המדרש",
   "chevra-what":"משחק, ולהביא משחקי קופסא לחדר האוכל"}, D.cleaners);   // כמה מנקים — מספריית המשימות
 const DEFAULT_SALADS = ["סלט כרוב מרענן", "סלט טחינה ביתית"];
@@ -805,6 +817,8 @@ function message(){
   ['eve', 'noon'].forEach(m => state.salads[m].forEach(s => { if (!matchRecipe(s.name)) recipe(clean(s.name).replace(/,/g, ' '), s.ing, s.steps); }));
   L.push('— עוגות —', 'טיש: ' + clean(state['m-tish']), 'קידוש: ' + clean(state['m-kiddush']));
   if (state.seuda === 'כן') L.push('סעודה שלישית: ' + clean(state['m-seuda']));
+  const eat = EAT.filter(([id]) => clean(state[id]));
+  if (eat.length) L.push('— מה אוכלים —', ...eat.map(([id, meal]) => `${meal}: ${clean(state[id])}`));
   L.push('— מוצ"ש —', 'ארוחת ערב: ' + clean(state['z-dinner']));
   recipe(state['z-dinner'], state['z-ing'], state['z-steps']);
   L.push('— לו"ז —', ...block(state.sched));
