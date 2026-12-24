@@ -12,6 +12,7 @@ python3 tools/guide.py                           # docs/מדריך לאחראי 
 python3 tools/points.py                          # docs/ניקוד תורנויות.pdf|png (points per duty, from group_plan.csv)
 python3 tools/form_page.py                       # docs/index.html (the leaders' form; --demo separate|early|late --out X for a filled test page)
 python3 tools/import_form.py < message.txt       # the form's message → attendance/preps/menu/weeks (--dry-run)
+python3 tools/shabbat.py 2026-12-25 --max-stages 3   # a week with few people: up to 3 duties each
 python3 tools/shabbat.py 2026-10-16              # the whole week: build → new_shabbat → assign → export → checks (--check: checks only)
 python3 tools/build_workbook.py                  # data/*.csv → shabbat-planner.xlsx (only when the schema changes)
 python3 tools/new_shabbat.py 2026-09-18          # template → shabbatot/2026-09-18.xlsx
@@ -163,7 +164,9 @@ script writes, grey = computed.
   (`clash_blocks`, since 13.11): until then a clash dropped the person from the *whole* stage, so everyone at the
   Friday 14:00 dining room was out of every תורנות שבת group (גסטרונומים unloads at 14:00) — with 11 there on 13.11
   the Shabbat groups shrank. Weeks assigned before (≤ 13.11's first run) no longer reproduce: 30.10 would move 42 of
-  48 people. Pinned people keep the old whole-stage rule.
+  48 people. Pinned people are
+  checked only against the slots of the groups they are pinned to (since 25.12: a prep in the morning plus the 14:00
+  dining room, both pinned — pins beat `APART`).
 - **Points live on the group, not the task** (`ניקוד` in `data/group_plan.csv`): each duty
   is worth its points once. `data/duty_history.csv` stores one row per person per duty, and
   candidates are ranked by historical + already-earned-this-week points, lowest first.
@@ -241,6 +244,11 @@ script writes, grey = computed.
   «תחילת עבודה» (challot `-60`), anchor `bw.prep_anchor`, text «הכנה — כמות». `עזרה = N` (legacy column
   `עזרה מבית המדרש`) adds a join-the-prep task per `HELP_RULES`, placed right after that group's rows.
   `אחראי` becomes the group's leader (merged with attendance `אחראי על`).
+- **Duty type:** `group_plan.csv` «סוג» (ניקיון וסידור / אחריות טכנית / אפייה ובישול; a weekly prep is the last,
+  `bw.duty_type`) is printed under the title of every duty page.
+- **Marking and heating (standing, Uri 24.12):** every Friday prep except Friday lunch gets `bw.MARK_NOTE` (write on the
+  foil what is in each tray), and the warming tasks are lists that start with «לחמם». A placeholder alone on its line
+  of a multi-line task expands to one dish per line.
 - **Menu placeholders.** Task text may contain `{ארוחה}` or `{ארוחה|ברירת מחדל}`;
   `build_workbook.expand_catering` joins that meal's rows from `data/menu/<date>.csv`, falls back to
   the default, and otherwise warns and leaves the braces (which `shabbat.py` fails on).

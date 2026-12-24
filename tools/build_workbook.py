@@ -67,7 +67,9 @@ MEALS = "ארוחת ערב,ארוחת צהריים,סלטים,קידוש,סעו�
 PLACEHOLDER = re.compile(r"\{([^{}|]+)(?:\|([^{}]*))?\}")      # {ארוחה} או {ארוחה|ברירת מחדל}
 SHARED_TAG = "[משותפת]"            # הערה שרלוונטית רק בשבת משותפת עם שנה א'
 PREP_NOTE = "בסיום — לרשום «שנה ב'» על הנייר כסף / השקית"
+MARK_NOTE = "לכתוב בטוש על נייר הכסף מה יש בכל תבנית"          # על כל הכנה של שישי (חוץ מארוחת הצהריים של אותו יום)
 PREP_POINTS = 3
+PREP_TYPE = "אפייה ובישול"
 DEFAULT_ANCHOR = {"חמישי": "ערב חמישי", "שישי": "תחילת עבודה", "מוצאי שבת": 'ניקיונות מוצ"ש'}
 DAY_ORDER = {"חמישי": 0, "שישי": 1, "שבת": 2, "מוצאי שבת": 3}
 SCHED_DAY = {"מוצאי שבת": "שבת"}                   # מוצ"ש יושב בלו"ז תחת שבת
@@ -354,7 +356,8 @@ def expand_catering(text, menu, warn=True, sep=", "):
 
     {ארוחה|ברירת מחדל} — אם אין לארוחה מנות, נכתבת ברירת המחדל («חימום {טיש|העוגות}»).
     בלי ברירת מחדל ובלי מנות — הסוגריים נשארים גלויים ומודפסת אזהרה, כדי ששום דבר
-    לא ייעלם בשקט (ו-shabbat.py נכשל עליהם). בעמודת המתכון sep=";"."""
+    לא ייעלם בשקט (ו-shabbat.py נכשל עליהם). בעמודת המתכון sep=";".
+    מציין מקום שעומד לבדו בשורה, בתוך משימה של כמה שורות, נכתב מנה בכל שורה (רשימת «לחמם»)."""
     if not text or "{" not in text:
         return text
     def sub(m):
@@ -362,7 +365,9 @@ def expand_catering(text, menu, warn=True, sep=", "):
         dishes = [r["מנה"].strip() for r in menu
                   if (r.get("ארוחה") or "").strip() == meal and (r.get("מנה") or "").strip()]
         if dishes:
-            return sep.join(dishes)
+            alone = ("\n" in text and text[:m.start()].rpartition("\n")[2].strip() == ""
+                     and text[m.end():].partition("\n")[0].strip() == "")
+            return ("\n" if alone else sep).join(dishes)
         if default is not None:
             return default
         if warn:
@@ -391,6 +396,12 @@ def _hour(text):
     if text[:1] in "+-":
         return text
     return "{:02d}:{}".format(int(text.split(":")[0]), text.split(":")[1]) if text else ""
+
+
+def duty_type(group):
+    """סוג המשימה של הקבוצה («סוג» ב-group_plan.csv): ניקיון וסידור / אחריות טכנית / אפייה ובישול.
+    הכנה של השבוע, שאינה קבוצה קבועה — אפייה ובישול."""
+    return next(((r.get("סוג") or "").strip() for r in read_csv("group_plan.csv") if r["קבוצה"] == group), PREP_TYPE)
 
 
 def plan_rows(date=None):
@@ -486,6 +497,8 @@ def task_rows(date=None, times=None, warn=True):
         note = (p.get("הערה") or "").strip() or _note(base.get("הערה"), week["shared"])
         if week["shared"] and stage == STAGES[0] and day == "שישי":
             note = " · ".join(x for x in (prep_note, note) if x)
+        if stage == STAGES[0] and name != FRIDAY_LUNCH:
+            note = "\n".join(x for x in (note, MARK_NOTE) if x)
         preps.append({"שלב": stage, "יום": day, "שעה": hour, "קבוצה": name, "משימה": text,
                       "אנשים": (p.get("אנשים") or "").strip() or base.get("אנשים", ""),
                       "מתכון": (p.get("מתכון") or "").strip() or base.get("מתכון", ""),

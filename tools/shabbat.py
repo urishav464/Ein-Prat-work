@@ -163,6 +163,8 @@ def main():
     ap = argparse.ArgumentParser(description="שבת שלמה בפקודה אחת")
     ap.add_argument("date", help="תאריך יום שישי, למשל 2026-09-25")
     ap.add_argument("--check", action="store_true", help="בלי להריץ מחדש — רק בדיקות")
+    ap.add_argument("--max-stages", type=int, default=assign_groups.MAX_STAGES,
+                    help="בכמה שלבים חניך יכול להיות (ברירת מחדל {}; שבת עם מעט אנשים — 3)".format(assign_groups.MAX_STAGES))
     args = ap.parse_args()
     date = datetime.strptime(args.date, "%Y-%m-%d").date()
     workbook = ROOT / "shabbatot" / "{}.xlsx".format(date.isoformat())
@@ -180,7 +182,7 @@ def main():
     if not args.check:
         run("build_workbook.py")
         run("new_shabbat.py", date.isoformat())
-        run("assign_groups.py", date.isoformat())
+        run("assign_groups.py", date.isoformat(), "--max-stages", str(args.max_stages))
         run("export_pdf.py", date.isoformat())
 
     data, problems, warnings = checks(date, workbook, out_dir)
